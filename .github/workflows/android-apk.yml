@@ -27,8 +27,17 @@ jobs:
       - name: Extract project
         run: |
           unzip -o BTT_SCORE_Cloud_Build_Ready.zip -d project
-          PROJECT_DIR=$(dirname "$(find project -name settings.gradle.kts -print -quit)")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+
+          SETTINGS_FILE=$(find project -name settings.gradle.kts -print -quit)
+
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: Gradle project not found!"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
           echo "Project directory: $PROJECT_DIR"
 
       - name: Setup Gradle
@@ -36,21 +45,44 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Build APK with Java 17
+      - name: Force Java and Kotlin JVM target 17
         run: |
-          cat > /tmp/jvm17.gradle <<'EOF'
-          allprojects {
-              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-                  sourceCompatibility = "17"
-                  targetCompatibility = "17"
+          cat > /tmp/btt-jvm-fix.gradle <<'EOF'
+          gradle.projectsEvaluated {
+              gradle.rootProject.allprojects { project ->
+                  project.tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach { task ->
+                      task.sourceCompatibility = "17"
+                      task.targetCompatibility = "17"
+                  }
               }
           }
           EOF
-          gradle --no-daemon -I /tmp/jvm17.gradle -p "$PROJECT_DIR" assembleDebug
+
+          echo "Java 17 compatibility override prepared."
+
+      - name: Build APK
+        run: |
+          gradle --no-daemon \
+            -I /tmp/btt-jvm-fix.gradle \
+            -p "$PROJECT_DIR" \
+            assembleDebug \
+            --stacktrace
+
+      - name: Verify APK
+        run: |
+          APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -print -quit)
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK was not generated!"
+            exit 1
+          fi
+
+          echo "APK successfully generated: $APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: BTT-SCORE-APK
-          path: project/**/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 30
