@@ -231,7 +231,6 @@ class FirebaseRepository {
         val uid = auth.currentUser?.uid
         if (uid == null) { onError("Secure connection is not ready."); return }
         val requestRef = db.collection("joinRequests").document(requestId)
-        val membershipRef = db.collection("teamMemberships").document("${teamId}_${requestId}")
         val playerRef = db.collection("teams").document(teamId).collection("players").document(requestId)
         db.runTransaction { tx ->
             val request = tx.get(requestRef)
@@ -246,6 +245,7 @@ class FirebaseRepository {
             ))
             if (approve) {
                 val playerUid = request.getString("userUid")!!
+                val membershipRef = db.collection("teamMemberships").document("${teamId}_${playerUid}")
                 tx.set(membershipRef, mapOf(
                     "teamId" to teamId, "userUid" to playerUid, "role" to "PLAYER",
                     "status" to "Active", "requestId" to requestId,
