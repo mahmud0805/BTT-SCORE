@@ -38,7 +38,7 @@ class FirebaseRepository {
                 MatchRecord(id, opponent, doc.getString("date") ?: "", doc.getString("venue") ?: "",
                     doc.getString("homeAway") ?: "Home", doc.getString("status") ?: "Scheduled")
             }
-            if (rows.isNotEmpty()) onData(rows)
+            onData(rows)
         }
     }
 
