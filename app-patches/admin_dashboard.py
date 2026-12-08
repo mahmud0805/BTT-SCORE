@@ -114,17 +114,17 @@ private fun AdminAccessScreen(
         }
     }
 
-    if (showAddPlayer && isAdmin) PlayerEditor(title = "Add Player", initial = null, onDismiss = { showAddPlayer = false },
-        onConfirm = { name, number, position ->
-            val updated = players + Player((players.maxOfOrNull { it.id } ?: 0L) + 1L, name, number, position)
+    if (showAddPlayer && isAdmin) AdminPlayerEditor(title = "Add Player", initial = null, onDismiss = { showAddPlayer = false },
+        onConfirm = { name, number, position, accountType, userId ->
+            val updated = players + Player((players.maxOfOrNull { it.id } ?: 0L) + 1L, name, number, position, userId, accountType)
             busy = true
             firebase.replacePlayers(updated, onDone = { onPlayersSaved(updated); busy = false; message = "Player saved to cloud."; showAddPlayer = false },
                 onError = { busy = false; message = it })
         })
     editingPlayer?.let { selected ->
-        PlayerEditor(title = "Edit " + selected.name, initial = selected, onDismiss = { editingPlayer = null },
-            onConfirm = { name, number, position ->
-                val updated = players.map { if (it.id == selected.id) selected.copy(name = name, number = number, position = position) else it }
+        AdminPlayerEditor(title = "Edit " + selected.name, initial = selected, onDismiss = { editingPlayer = null },
+            onConfirm = { name, number, position, accountType, userId ->
+                val updated = players.map { if (it.id == selected.id) selected.copy(name = name, number = number, position = position, accountType = accountType, userId = userId) else it }
                 busy = true
                 firebase.replacePlayers(updated, onDone = { onPlayersSaved(updated); busy = false; message = "Player changes saved."; editingPlayer = null },
                     onError = { busy = false; message = it })
@@ -159,6 +159,63 @@ private fun AdminAccessScreen(
             })
     }
 }
+
+
+@Composable
+private fun AdminPlayerEditor(
+    title: String, initial: Player?, onDismiss: () -> Unit,
+    onConfirm: (String, String, String, String, String) -> Unit,
+    onDelete: (() -> Unit)? = null
+) {
+    var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
+    var number by remember(initial) { mutableStateOf(initial?.number ?: "") }
+    var position by remember(initial) { mutableStateOf(initial?.position ?: "Forward") }
+    var accountType by remember(initial) { mutableStateOf(initial?.accountType ?: "GUEST") }
+    var userId by remember(initial) { mutableStateOf(initial?.userId ?: "") }
+    val positions = listOf("Goalkeeper", "Defender", "Midfielder", "Forward")
+    AlertDialog(
+        onDismissRequest = onDismiss, title = { Text(title) },
+        text = {
+            Column(modifier = Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text("Player name") }, singleLine = true)
+                OutlinedTextField(number, { number = it }, label = { Text("Jersey number") }, singleLine = true)
+                Text("Player account type", fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    listOf("GUEST", "REGISTERED").forEach { type ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = accountType == type, onClick = { accountType = type })
+                            Text(if (type == "GUEST") "Guest Player" else "Registered Player")
+                        }
+                    }
+                }
+                if (accountType == "REGISTERED") {
+                    OutlinedTextField(userId, { userId = it }, label = { Text("Unique Player User ID") }, singleLine = true)
+                    Text("This links the roster entry to a separately registered player account.", color = Color.Gray, fontSize = 11.sp)
+                } else Text("Guest players do not need an account or User ID.", color = Color.Gray, fontSize = 11.sp)
+                Text("Position", fontWeight = FontWeight.SemiBold)
+                positions.forEach { p ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = position == p, onClick = { position = p })
+                        Text(p)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank() && number.isNotBlank() && (accountType == "GUEST" || userId.isNotBlank()),
+                onClick = { onConfirm(name.trim().uppercase(), number.trim(), position, accountType, if (accountType == "REGISTERED") userId.trim() else "") }) {
+                Text("Save Player")
+            }
+        },
+        dismissButton = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete", color = Color(0xFFFF6B6B)) }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        }
+    )
+}
+
 
 '''
 s = s[:start] + replacement + s[end:]
