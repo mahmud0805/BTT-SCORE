@@ -1,0 +1,71 @@
+package com.bttscore.app
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.google.firebase.firestore.ListenerRegistration
+
+@Composable
+fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: Modifier = Modifier) {
+    var teams by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
+    var selectedTeam by remember { mutableStateOf<Map<String, Any>?>(null) }
+    var teamName by remember { mutableStateOf("") }
+    var location by remember { mutableStateOf("") }
+    var adminName by remember { mutableStateOf("") }
+    var playerName by remember { mutableStateOf("") }
+    var jersey by remember { mutableStateOf("") }
+    var position by remember { mutableStateOf("Forward") }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    DisposableEffect(firebase, cloudReady) {
+        var listener: ListenerRegistration? = null
+        if (cloudReady) listener = firebase.listenPublicTeams({ teams = it }, { status = it })
+        onDispose { listener?.remove() }
+    }
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("TEAM HUB", style = MaterialTheme.typography.headlineMedium)
+        Text("Find a team, request to join, or register a new team.")
+        OutlinedTextField(teamName, { teamName = it }, label = { Text("New team name") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(location, { location = it }, label = { Text("Location (optional)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(adminName, { adminName = it }, label = { Text("Your name (team admin)") }, modifier = Modifier.fillMaxWidth())
+        Button(enabled = cloudReady && !busy && teamName.trim().length >= 3 && adminName.trim().length >= 2,
+            onClick = {
+                busy = true
+                firebase.requestTeamRegistration(teamName, location, adminName,
+                    { busy = false; status = "Registration request submitted for review."; teamName = ""; location = ""; adminName = "" },
+                    { busy = false; status = it })
+            }, modifier = Modifier.fillMaxWidth()) { Text("Request Team Registration") }
+        HorizontalDivider()
+        Text("ACTIVE TEAMS", style = MaterialTheme.typography.titleLarge)
+        if (teams.isEmpty()) Text("No active teams are listed yet.")
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(teams, key = { it["teamId"].toString() }) { team ->
+                val name = team["teamName"]?.toString() ?: team["name"]?.toString() ?: "Team"
+                Card(onClick = { selectedTeam = team }, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(name, style = MaterialTheme.typography.titleMedium)
+                        team["location"]?.toString()?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                        Text(if (selectedTeam?.get("teamId") == team["teamId"]) "Selected" else "Tap to request joining")
+                    }
+                }
+            }
+        }
+        selectedTeam?.let { team ->
+            Text("Join ${team["teamName"] ?: team["name"] ?: "selected team"}", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(playerName, { playerName = it }, label = { Text("Player name") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(jersey, { jersey = it }, label = { Text("Jersey number") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(position, { position = it }, label = { Text("Position") }, modifier = Modifier.fillMaxWidth())
+            Button(enabled = cloudReady && !busy && playerName.trim().length >= 2,
+                onClick = {
+                    busy = true
+                    firebase.requestToJoinTeam(team["teamId"].toString(), playerName, jersey, position,
+                        { busy = false; status = "Join request submitted."; playerName = ""; jersey = "" },
+                        { busy = false; status = it })
+                }, modifier = Modifier.fillMaxWidth()) { Text("Send Join Request") }
+        }
+        if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
+    }
+}
