@@ -44,11 +44,12 @@ jobs:
         run: |
           cp google-services.json "$PROJECT_DIR/app/google-services.json"
 
-          python3 - <<'PY'
+          PROJECT_DIR="$PROJECT_DIR" python3 - <<'PY'
+          import os
           from pathlib import Path
 
-          root = Path("$PROJECT_DIR") / "build.gradle.kts"
-          app = Path("$PROJECT_DIR") / "app" / "build.gradle.kts"
+          root = Path(os.environ["PROJECT_DIR"]) / "build.gradle.kts"
+          app = Path(os.environ["PROJECT_DIR"]) / "app" / "build.gradle.kts"
 
           root_text = root.read_text()
           plugin_line = '    id("com.google.gms.google-services") version "4.4.2" apply false'
