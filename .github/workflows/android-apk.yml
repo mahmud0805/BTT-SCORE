@@ -5,6 +5,7 @@ on:
     paths:
       - 'BTT_SCORE_Cloud_Build_Ready.zip'
       - 'google-services.json'
+      - 'firestore.rules'
       - 'app-patches/**'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
