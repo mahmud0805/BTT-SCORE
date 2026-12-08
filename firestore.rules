@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    // Public team information: readable by everyone; only trusted admins write.
+    match /players/{playerId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /matches/{matchId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /tournaments/{tournamentId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /seasons/{seasonId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /leaderboards/{entryId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /announcements/{announcementId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Anonymous app users can submit feedback, but cannot read or alter reports.
+    match /reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'category', 'message', 'relatedMatchId', 'relatedPlayerId',
+          'createdAt', 'status', 'reporterUid'
+        ])
+        && request.resource.data.category is string
+        && request.resource.data.category.size() <= 60
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 3000
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // One vote per anonymous installation per match. Document ID must be
+    // matchId_uid; aggregate results should be written by trusted admin/backend.
+    match /votes/{voteId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'matchId', 'playerId', 'voterUid', 'createdAt'
+        ])
+        && request.resource.data.matchId is string
+        && request.resource.data.playerId is string
+        && request.resource.data.voterUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && voteId == request.resource.data.matchId + '_' + request.auth.uid;
+      allow read: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    // Everything not explicitly listed above is private by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
