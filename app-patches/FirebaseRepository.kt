@@ -17,6 +17,49 @@ class FirebaseRepository {
             .addOnFailureListener { error -> onError(error.localizedMessage ?: "Anonymous sign-in failed") }
     }
 
+    fun signInAdmin(userId: String, password: String, onReady: () -> Unit, onError: (String) -> Unit) {
+        if (!userId.trim().equals("bttscore110", ignoreCase = true)) {
+            onError("Admin ID is not recognized.")
+            return
+        }
+        if (password.isBlank()) {
+            onError("Enter the admin password.")
+            return
+        }
+        auth.signInWithEmailAndPassword("bttscore110@bttscore.app", password)
+            .addOnSuccessListener { result ->
+                val user = result.user
+                if (user == null) {
+                    auth.signOut()
+                    onError("Admin sign-in failed.")
+                } else {
+                    user.getIdToken(true)
+                        .addOnSuccessListener { token ->
+                            if (token.claims["admin"] == true) {
+                                onReady()
+                            } else {
+                                auth.signOut()
+                                signInAnonymously({}, {})
+                                onError("This account is not authorized as BTT Admin.")
+                            }
+                        }
+                        .addOnFailureListener { error ->
+                            auth.signOut()
+                            signInAnonymously({}, {})
+                            onError(error.localizedMessage ?: "Could not verify admin permission.")
+                        }
+                }
+            }
+            .addOnFailureListener { error ->
+                onError(error.localizedMessage ?: "Admin login failed.")
+            }
+    }
+
+    fun signOutAdmin(onDone: () -> Unit) {
+        auth.signOut()
+        signInAnonymously(onReady = { onDone() }, onError = { onDone() })
+    }
+
     fun listenPlayers(onData: (List<Player>) -> Unit, onError: (String) -> Unit): ListenerRegistration {
         return db.collection("players").addSnapshotListener { snapshot, error ->
             if (error != null) { onError(error.localizedMessage ?: "Players sync failed"); return@addSnapshotListener }
