@@ -12,6 +12,8 @@ import com.google.firebase.firestore.ListenerRegistration
 fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: Modifier = Modifier) {
     var teams by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
     var adminTeams by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
+    var isPlatformAdmin by remember { mutableStateOf(false) }
+    var registrationRequests by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
     var selectedTeam by remember { mutableStateOf<Map<String, Any>?>(null) }
     var teamName by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
@@ -24,11 +26,16 @@ fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: M
     DisposableEffect(firebase, cloudReady) {
         var listener: ListenerRegistration? = null
         var adminListener: ListenerRegistration? = null
+        var registrationListener: ListenerRegistration? = null
         if (cloudReady) {
             listener = firebase.listenPublicTeams({ teams = it }, { status = it })
             adminListener = firebase.listenMyAdminTeams({ adminTeams = it }, { status = it })
+            firebase.checkPlatformAdmin { allowed ->
+                isPlatformAdmin = allowed
+                if (allowed) registrationListener = firebase.listenPendingTeamRegistrations({ registrationRequests = it }, { status = it })
+            }
         }
-        onDispose { listener?.remove(); adminListener?.remove() }
+        onDispose { listener?.remove(); adminListener?.remove(); registrationListener?.remove() }
     }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("TEAM HUB", style = MaterialTheme.typography.headlineMedium)
@@ -44,6 +51,22 @@ fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: M
                     { busy = false; status = it })
             }, modifier = Modifier.fillMaxWidth()) { Text("Request Team Registration") }
         HorizontalDivider()
+        if (isPlatformAdmin) {
+            HorizontalDivider()
+            Text("PLATFORM ADMIN • REGISTRATION QUEUE", style = MaterialTheme.typography.titleLarge)
+            if (registrationRequests.isEmpty()) Text("No pending team registrations.")
+            registrationRequests.forEach { request ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(request["teamName"]?.toString() ?: "Team request", style = MaterialTheme.typography.titleMedium)
+                        Text("Admin: ${request["adminDisplayName"] ?: "—"}")
+                        Text("Location: ${request["location"] ?: "—"}")
+                        Text("Request ID: ${request["requestId"] ?: "—"}", style = MaterialTheme.typography.labelSmall)
+                        Text("Pending review. Team activation and first-admin provisioning are not yet available in this screen.")
+                    }
+                }
+            }
+        }
         if (adminTeams.isNotEmpty()) {
             HorizontalDivider()
             Text("TEAM ADMIN • JOIN REQUESTS", style = MaterialTheme.typography.titleLarge)
