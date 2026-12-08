@@ -86,7 +86,18 @@ service cloud.firestore {
           && resource.data.status == 'Active'
           && resource.data.teamId is string
           && isTeamAdmin(resource.data.teamId));
-      allow create, update, delete: if isPlatformAdmin();
+      allow create: if isPlatformAdmin()
+        || (request.resource.data.teamId is string
+          && isTeamAdmin(request.resource.data.teamId)
+          && request.resource.data.userUid is string
+          && request.resource.data.role == 'PLAYER'
+          && request.resource.data.status == 'Active'
+          && request.resource.data.requestId is string
+          && getAfter(/databases/$(database)/documents/joinRequests/$(request.resource.data.requestId)).data.status == 'Approved'
+          && getAfter(/databases/$(database)/documents/joinRequests/$(request.resource.data.requestId)).data.teamId == request.resource.data.teamId
+          && getAfter(/databases/$(database)/documents/joinRequests/$(request.resource.data.requestId)).data.userUid == request.resource.data.userUid
+          && getAfter(/databases/$(database)/documents/joinRequests/$(request.resource.data.requestId)).data.reviewedByUid == request.auth.uid);
+      allow update, delete: if isPlatformAdmin();
     }
     match /joinRequests/{requestId} {
       allow create: if signedIn()
