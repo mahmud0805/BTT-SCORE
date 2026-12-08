@@ -90,18 +90,20 @@ class FirebaseRepository {
         if (auth.currentUser == null) { onError("Secure connection is not ready."); return }
         val ref = db.collection(collection)
         ref.get().addOnSuccessListener { snapshot ->
-            if (snapshot.size() + rows.size > 500) {
+            val incomingIds = rows.mapNotNull { it["id"]?.toString()?.takeIf(String::isNotBlank) }
+            if (incomingIds.size != rows.size || incomingIds.distinct().size != incomingIds.size) {
+                onError("Every record must have a unique ID.")
+                return@addOnSuccessListener
+            }
+            val removed = snapshot.documents.filterNot { it.id in incomingIds }
+            if (removed.size + rows.size > 500) {
                 onError("This update exceeds Firestore's 500-write batch limit.")
                 return@addOnSuccessListener
             }
             val batch: WriteBatch = db.batch()
-            snapshot.documents.forEach { batch.delete(it.reference) }
+            removed.forEach { batch.delete(it.reference) }
             rows.forEach { row ->
-                val id = row["id"]?.toString()
-                if (id.isNullOrBlank()) {
-                    onError("A record is missing its unique ID.")
-                    return@addOnSuccessListener
-                }
+                val id = row["id"].toString()
                 batch.set(ref.document(id), row)
             }
             batch.commit()
