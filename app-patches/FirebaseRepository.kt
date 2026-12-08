@@ -140,6 +140,68 @@ class FirebaseRepository {
         replaceCollection("matches", rows, onDone, onError)
     }
 
+
+    // Multi-team platform foundation. A registration request is pending until
+    // the platform operator verifies it and provisions the first team admin.
+    fun requestTeamRegistration(
+        teamName: String, teamLocation: String, adminDisplayName: String,
+        onDone: () -> Unit, onError: (String) -> Unit
+    ) {
+        val uid = auth.currentUser?.uid
+        val name = teamName.trim()
+        if (uid == null) { onError("Secure connection is not ready."); return }
+        if (name.length !in 3..60) { onError("Team name must be 3 to 60 characters."); return }
+        if (adminDisplayName.trim().length !in 2..60) { onError("Enter the team admin name."); return }
+        val request = hashMapOf(
+            "teamName" to name,
+            "teamNameLower" to name.lowercase(),
+            "location" to teamLocation.trim().take(100),
+            "adminDisplayName" to adminDisplayName.trim().take(60),
+            "requestedByUid" to uid,
+            "status" to "Pending",
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        db.collection("teamRegistrationRequests").add(request)
+            .addOnSuccessListener { onDone() }
+            .addOnFailureListener { e -> onError(e.localizedMessage ?: "Team registration request failed.") }
+    }
+
+    fun listenPublicTeams(
+        onData: (List<Map<String, Any>>) -> Unit,
+        onError: (String) -> Unit
+    ): ListenerRegistration {
+        return db.collection("teams").whereEqualTo("status", "Active")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) { onError(error.localizedMessage ?: "Team directory unavailable."); return@addSnapshotListener }
+                onData(snapshot?.documents.orEmpty().map { doc ->
+                    doc.data.orEmpty() + mapOf("teamId" to doc.id)
+                })
+            }
+    }
+
+    fun requestToJoinTeam(
+        teamId: String, playerName: String, jerseyNumber: String,
+        position: String, onDone: () -> Unit, onError: (String) -> Unit
+    ) {
+        val uid = auth.currentUser?.uid
+        if (uid == null) { onError("Secure connection is not ready."); return }
+        if (teamId.isBlank() || playerName.trim().length !in 2..60) {
+            onError("Select a team and enter a valid player name."); return
+        }
+        val request = hashMapOf(
+            "teamId" to teamId,
+            "userUid" to uid,
+            "playerName" to playerName.trim(),
+            "jerseyNumber" to jerseyNumber.trim().take(4),
+            "position" to position.trim().take(30),
+            "status" to "Pending",
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        db.collection("joinRequests").add(request)
+            .addOnSuccessListener { onDone() }
+            .addOnFailureListener { e -> onError(e.localizedMessage ?: "Join request failed.") }
+    }
+
     fun submitReport(category: String, message: String, onDone: () -> Unit, onError: (String) -> Unit) {
         val uid = auth.currentUser?.uid
         if (uid == null) { onError("Secure connection is not ready. Please try again."); return }
