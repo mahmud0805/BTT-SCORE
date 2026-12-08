@@ -1,0 +1,63 @@
+from pathlib import Path
+import sys, re
+p = Path(sys.argv[1]) / "app/src/main/java/com/bttscore/app/MainActivity.kt"
+s = p.read_text()
+# Normal-user mode is intentionally read-only. Admin tools will be introduced
+# behind Firebase-authenticated admin access, not exposed to anonymous users.
+s = s.replace('''                    events = matchEvents,
+                    onSave = { updated -> matches = updated; saveMatches(context, updated) },''',
+'''                    events = matchEvents,
+                    readOnly = true,
+                    onSave = { updated -> matches = updated; saveMatches(context, updated) },''', 1)
+s = s.replace('''    events: List<MatchEvent>,
+    onSave: (List<MatchRecord>) -> Unit,''',
+'''    events: List<MatchEvent>,
+    readOnly: Boolean,
+    onSave: (List<MatchRecord>) -> Unit,''', 1)
+s = s.replace('''            onStatusChange = { status ->
+                val updated = matches.map { if (it.id == selectedMatch!!.id) it.copy(status = status) else it }
+                onSave(updated)
+                selectedMatch = updated.firstOrNull { it.id == selectedMatch!!.id }
+            },
+            modifier = modifier''',
+'''            onStatusChange = { status ->
+                if (!readOnly) {
+                    val updated = matches.map { if (it.id == selectedMatch!!.id) it.copy(status = status) else it }
+                    onSave(updated)
+                    selectedMatch = updated.firstOrNull { it.id == selectedMatch!!.id }
+                }
+            },
+            readOnly = readOnly,
+            modifier = modifier''', 1)
+s = s.replace('''            Button(onClick = { showAdd = true }) { Text("+ Add Match") }''',
+'''            if (!readOnly) Button(onClick = { showAdd = true }) { Text("+ Add Match") }''', 1)
+s = s.replace('''                                TextButton(onClick = { editing = match }) { Text("Edit") }''',
+'''                                if (!readOnly) TextButton(onClick = { editing = match }) { Text("Edit") }''', 1)
+s = s.replace('''    onStatusChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {''',
+'''    onStatusChange: (String) -> Unit,
+    readOnly: Boolean,
+    modifier: Modifier = Modifier
+) {''', 1)
+s = s.replace('''        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { onStatusChange("Live") }, modifier = Modifier.weight(1f)) { Text("Start Live") }
+            OutlinedButton(onClick = { onStatusChange("Completed") }, modifier = Modifier.weight(1f)) { Text("Finish") }
+        }
+        Button(onClick = { showEventDialog = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("+ Add Match Event")
+        }''',
+'''        if (!readOnly) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { onStatusChange("Live") }, modifier = Modifier.weight(1f)) { Text("Start Live") }
+                OutlinedButton(onClick = { onStatusChange("Completed") }, modifier = Modifier.weight(1f)) { Text("Finish") }
+            }
+            Button(onClick = { showEventDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("+ Add Match Event")
+            }
+        } else {
+            Text("VIEW ONLY • Match updates are managed by BTT Admin.", color = Color.LightGray, fontSize = 11.sp)
+        }''', 1)
+# Guard the event dialog even if future UI state changes.
+s = s.replace('''    if (showEventDialog) {''','''    if (showEventDialog && !readOnly) {''', 1)
+p.write_text(s)
