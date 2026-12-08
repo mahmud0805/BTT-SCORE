@@ -262,6 +262,21 @@ class FirebaseRepository {
             .addOnFailureListener { e -> onError(e.localizedMessage ?: "Could not review join request.") }
     }
 
+    fun checkPlatformAdmin(onResult: (Boolean) -> Unit) {
+        val user = auth.currentUser
+        if (user == null) { onResult(false); return }
+        user.getIdToken(false).addOnSuccessListener { token ->
+            onResult(token.claims["platformAdmin"] == true)
+        }.addOnFailureListener { onResult(false) }
+    }
+
+    fun listenPendingTeamRegistrations(onData: (List<Map<String, Any>>) -> Unit, onError: (String) -> Unit): ListenerRegistration {
+        return db.collection("teamRegistrationRequests").whereEqualTo("status", "Pending")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) { onError(error.localizedMessage ?: "Registration requests unavailable."); return@addSnapshotListener }
+                onData(snapshot?.documents.orEmpty().map { it.data.orEmpty() + mapOf("requestId" to it.id) })
+            }
+    }
     fun submitReport(category: String, message: String, onDone: () -> Unit, onError: (String) -> Unit) {
         val uid = auth.currentUser?.uid
         if (uid == null) { onError("Secure connection is not ready. Please try again."); return }
