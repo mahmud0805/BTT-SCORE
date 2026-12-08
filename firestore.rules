@@ -65,6 +65,13 @@ service cloud.firestore {
         && request.resource.data.teamName is string
         && request.resource.data.teamName.size() >= 3
         && request.resource.data.teamName.size() <= 60
+        && request.resource.data.teamNameLower is string
+        && request.resource.data.teamNameLower == request.resource.data.teamName.lower()
+        && request.resource.data.location is string
+        && request.resource.data.location.size() <= 100
+        && request.resource.data.adminDisplayName is string
+        && request.resource.data.adminDisplayName.size() >= 2
+        && request.resource.data.adminDisplayName.size() <= 60
         && request.resource.data.requestedByUid == request.auth.uid
         && request.resource.data.status == 'Pending'
         && request.resource.data.createdAt == request.time;
@@ -88,14 +95,28 @@ service cloud.firestore {
         ])
         && request.resource.data.userUid == request.auth.uid
         && request.resource.data.teamId is string
+        && exists(/databases/$(database)/documents/teams/$(request.resource.data.teamId))
+        && get(/databases/$(database)/documents/teams/$(request.resource.data.teamId)).data.status == 'Active'
         && request.resource.data.playerName is string
         && request.resource.data.playerName.size() >= 2
+        && request.resource.data.playerName.size() <= 60
+        && request.resource.data.jerseyNumber is string
+        && request.resource.data.jerseyNumber.size() <= 4
+        && request.resource.data.position is string
+        && request.resource.data.position.size() <= 30
         && request.resource.data.status == 'Pending'
         && request.resource.data.createdAt == request.time;
       allow read: if isPlatformAdmin()
         || (signedIn() && resource.data.userUid == request.auth.uid)
         || (resource.data.teamId is string && isTeamAdmin(resource.data.teamId));
-      allow update, delete: if isPlatformAdmin()
+      allow update: if isPlatformAdmin()
+        || ((resource.data.teamId is string && isTeamAdmin(resource.data.teamId))
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status','reviewedAt','reviewedByUid'])
+          && request.resource.data.status in ['Approved','Rejected']
+          && request.resource.data.reviewedByUid == request.auth.uid
+          && request.resource.data.reviewedAt == request.time);
+      allow delete: if isPlatformAdmin()
         || (resource.data.teamId is string && isTeamAdmin(resource.data.teamId));
     }
 
