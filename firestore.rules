@@ -2,60 +2,134 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function isAdmin() {
+    function isPlatformAdmin() {
+      return signedIn() && request.auth.token.platformAdmin == true;
+    }
+    function isLegacyAdmin() {
       return signedIn() && request.auth.token.admin == true;
     }
+    function isTeamAdmin(teamId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/teamMemberships/$(teamId + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/teamMemberships/$(teamId + '_' + request.auth.uid)).data.status == 'Active'
+        && get(/databases/$(database)/documents/teamMemberships/$(teamId + '_' + request.auth.uid)).data.role == 'ADMIN';
+    }
+    function canManageTeam(teamId) { return isPlatformAdmin() || isTeamAdmin(teamId); }
 
-    // Public team information: readable by everyone; only trusted admins write.
-    // Multi-team platform foundation. Team records are public-readable;
-    // only trusted platform/team admins may create or change them.
+    // Platform team directory. Team registration is reviewed before a team is active.
     match /teams/{teamId} {
-      allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow read: if resource.data.status == 'Active' || isPlatformAdmin() || isTeamAdmin(teamId);
+      allow create, update, delete: if isPlatformAdmin();
+      match /players/{playerId} {
+        allow read: if resource.data.visibility != 'PRIVATE' || canManageTeam(teamId)
+          || (signedIn() && resource.data.userUid == request.auth.uid);
+        allow create, update, delete: if canManageTeam(teamId);
+      }
+      match /matches/{matchId} {
+        allow read: if true;
+        allow create, update, delete: if canManageTeam(teamId);
+        match /events/{eventId} {
+          allow read: if true;
+          allow create, update, delete: if canManageTeam(teamId);
+        }
+        match /votes/{uid} {
+          allow create: if signedIn() && uid == request.auth.uid
+            && request.resource.data.keys().hasOnly(['playerId','createdAt','voterUid'])
+            && request.resource.data.voterUid == request.auth.uid
+            && request.resource.data.createdAt == request.time;
+          allow read: if canManageTeam(teamId);
+          allow update, delete: if false;
+        }
+      }
+      match /tournaments/{tournamentId} {
+        allow read: if true;
+        allow create, update, delete: if canManageTeam(teamId);
+      }
+      match /seasons/{seasonId} {
+        allow read: if true;
+        allow create, update, delete: if canManageTeam(teamId);
+      }
+      match /announcements/{announcementId} {
+        allow read: if true;
+        allow create, update, delete: if canManageTeam(teamId);
+      }
+    }
+
+    // Only platform admins provision team documents and the first team-admin membership.
+    match /teamRegistrationRequests/{requestId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'teamName','teamNameLower','location','adminDisplayName',
+          'requestedByUid','status','createdAt'
+        ])
+        && request.resource.data.teamName is string
+        && request.resource.data.teamName.size() >= 3
+        && request.resource.data.teamName.size() <= 60
+        && request.resource.data.requestedByUid == request.auth.uid
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.createdAt == request.time;
+      allow read: if isPlatformAdmin()
+        || (signedIn() && resource.data.requestedByUid == request.auth.uid);
+      allow update, delete: if isPlatformAdmin();
     }
     match /teamMemberships/{membershipId} {
-      allow read: if signedIn() && (resource.data.userUid == request.auth.uid || isAdmin());
-      allow create: if signedIn() && request.resource.data.userUid == request.auth.uid
-        && request.resource.data.status == 'Pending';
-      allow update, delete: if isAdmin();
+      allow read: if isPlatformAdmin()
+        || (signedIn() && resource.data.userUid == request.auth.uid)
+        || (signedIn() && resource.data.role == 'ADMIN'
+          && resource.data.status == 'Active'
+          && resource.data.teamId is string
+          && isTeamAdmin(resource.data.teamId));
+      allow create, update, delete: if isPlatformAdmin();
     }
     match /joinRequests/{requestId} {
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'teamId','userUid','playerName','jerseyNumber','position','status','createdAt'
+        ])
         && request.resource.data.userUid == request.auth.uid
-        && request.resource.data.status == 'Pending';
-      allow read, update, delete: if isAdmin();
+        && request.resource.data.teamId is string
+        && request.resource.data.playerName is string
+        && request.resource.data.playerName.size() >= 2
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.createdAt == request.time;
+      allow read: if isPlatformAdmin()
+        || (signedIn() && resource.data.userUid == request.auth.uid)
+        || (resource.data.teamId is string && isTeamAdmin(resource.data.teamId));
+      allow update, delete: if isPlatformAdmin()
+        || (resource.data.teamId is string && isTeamAdmin(resource.data.teamId));
     }
 
+    // Legacy BTT collections retained for backward compatibility. These are NOT
+    // the multi-team collections above; only the existing trusted BTT admin writes.
     match /players/{playerId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if isLegacyAdmin();
     }
     match /matches/{matchId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if isLegacyAdmin();
     }
     match /matchEvents/{eventId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if isLegacyAdmin();
     }
     match /tournaments/{tournamentId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if isLegacyAdmin();
     }
     match /seasons/{seasonId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if isLegacyAdmin();
     }
     match /leaderboards/{entryId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if isLegacyAdmin();
     }
     match /announcements/{announcementId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if isLegacyAdmin();
     }
 
-    // Anonymous app users can submit feedback, but cannot read or alter reports.
     match /reports/{reportId} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
@@ -70,26 +144,19 @@ service cloud.firestore {
         && request.resource.data.status == 'Pending'
         && request.resource.data.reporterUid == request.auth.uid
         && request.resource.data.createdAt == request.time;
-      allow read, update, delete: if isAdmin();
+      allow read, update, delete: if isLegacyAdmin() || isPlatformAdmin();
     }
-
-    // One vote per anonymous installation per match. Document ID must be
-    // matchId_uid; aggregate results should be written by trusted admin/backend.
     match /votes/{voteId} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly([
-          'matchId', 'playerId', 'voterUid', 'createdAt'
-        ])
+        && request.resource.data.keys().hasOnly(['matchId','playerId','voterUid','createdAt'])
         && request.resource.data.matchId is string
         && request.resource.data.playerId is string
         && request.resource.data.voterUid == request.auth.uid
         && request.resource.data.createdAt == request.time
         && voteId == request.resource.data.matchId + '_' + request.auth.uid;
-      allow read: if isAdmin();
-      allow update, delete: if isAdmin();
+      allow read: if isLegacyAdmin() || isPlatformAdmin();
+      allow update, delete: if isLegacyAdmin() || isPlatformAdmin();
     }
-
-    // Everything not explicitly listed above is private by default.
     match /{document=**} {
       allow read, write: if false;
     }
