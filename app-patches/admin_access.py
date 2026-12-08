@@ -14,24 +14,11 @@ if imp not in s:
         raise SystemExit("KeyboardType import anchor missing")
     s = s.replace(anchor, anchor + "\\n" + imp, 1)
 
-old = '''                else -> Column(Modifier.padding(padding).fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SimpleScreen("Settings", "Team: BSI TECH TITANS\\\\nTheme: Black + White + Electric Blue\\\\nRating: Automatic only")
-                    Text(cloudState, color = if (cloudReady) Color(0xFF42D392) else Color(0xFFFFC857), fontSize = 12.sp)
-                    Text("Normal users have read-only team access. Admin controls are protected and await secure admin provisioning.", color = Color.LightGray, fontSize = 12.sp)
-                }'''
+old = '''                else -> SimpleScreen("Settings", "Team: BSI TECH TITANS\\\\nTheme: Black + White + Electric Blue\\\\nRating: Automatic only", Modifier.padding(padding))'''
 new = '''                else -> AdminAccessScreen(firebase, cloudState, cloudReady, Modifier.padding(padding))'''
 if old not in s:
-    # The source contains a literal escaped newline sequence in the Settings copy;
-    # locate the branch by stable surrounding structure and replace only that branch.
-    start = s.find('                else -> Column(Modifier.padding(padding).fillMaxSize().padding(20.dp)')
-    if start < 0:
-        raise SystemExit("Settings branch not found; refusing to patch")
-    end = s.find("\\n            }", start)
-    if end < 0:
-        raise SystemExit("Settings branch end not found; refusing to patch")
-    s = s[:start] + new + s[end:]
-else:
-    s = s.replace(old, new, 1)
+    raise SystemExit("Exact Settings screen not found; refusing to patch")
+s = s.replace(old, new, 1)
 
 screen = r'''@Composable
 private fun AdminAccessScreen(
