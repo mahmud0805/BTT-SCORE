@@ -202,6 +202,68 @@ class FirebaseRepository {
             .addOnFailureListener { e -> onError(e.localizedMessage ?: "Join request failed.") }
     }
 
+
+    fun listenMyAdminTeams(onData: (List<Map<String, Any>>) -> Unit, onError: (String) -> Unit): ListenerRegistration {
+        val uid = auth.currentUser?.uid ?: return db.collection("teamMemberships").whereEqualTo("userUid", "__no_user__")
+            .addSnapshotListener { _, error -> if (error != null) onError(error.localizedMessage ?: "Admin teams unavailable") }
+        return db.collection("teamMemberships")
+            .whereEqualTo("userUid", uid)
+            .whereEqualTo("role", "ADMIN")
+            .whereEqualTo("status", "Active")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) { onError(error.localizedMessage ?: "Admin teams unavailable"); return@addSnapshotListener }
+                onData(snapshot?.documents.orEmpty().map { it.data.orEmpty() + mapOf("membershipId" to it.id) })
+            }
+    }
+
+    fun listenPendingJoinRequests(teamId: String, onData: (List<Map<String, Any>>) -> Unit, onError: (String) -> Unit): ListenerRegistration {
+        return db.collection("joinRequests").whereEqualTo("teamId", teamId).whereEqualTo("status", "Pending")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) { onError(error.localizedMessage ?: "Join requests unavailable"); return@addSnapshotListener }
+                onData(snapshot?.documents.orEmpty().map { it.data.orEmpty() + mapOf("requestId" to it.id) })
+            }
+    }
+
+    fun reviewJoinRequest(
+        teamId: String, requestId: String, approve: Boolean,
+        onDone: () -> Unit, onError: (String) -> Unit
+    ) {
+        val uid = auth.currentUser?.uid
+        if (uid == null) { onError("Secure connection is not ready."); return }
+        val requestRef = db.collection("joinRequests").document(requestId)
+        val membershipRef = db.collection("teamMemberships").document("${teamId}_${requestId}")
+        val playerRef = db.collection("teams").document(teamId).collection("players").document(requestId)
+        db.runTransaction { tx ->
+            val request = tx.get(requestRef)
+            require(request.getString("teamId") == teamId && request.getString("status") == "Pending") {
+                "This request has already been reviewed or belongs to another team."
+            }
+            require(request.getString("userUid").orEmpty().isNotBlank()) { "Player account is missing." }
+            tx.update(requestRef, mapOf(
+                "status" to if (approve) "Approved" else "Rejected",
+                "reviewedAt" to FieldValue.serverTimestamp(),
+                "reviewedByUid" to uid
+            ))
+            if (approve) {
+                val playerUid = request.getString("userUid")!!
+                tx.set(membershipRef, mapOf(
+                    "teamId" to teamId, "userUid" to playerUid, "role" to "PLAYER",
+                    "status" to "Active", "requestId" to requestId,
+                    "createdAt" to FieldValue.serverTimestamp()
+                ))
+                tx.set(playerRef, mapOf(
+                    "userUid" to playerUid,
+                    "name" to request.getString("playerName").orEmpty(),
+                    "jerseyNumber" to request.getString("jerseyNumber").orEmpty(),
+                    "position" to request.getString("position").orEmpty(),
+                    "visibility" to "PUBLIC",
+                    "createdAt" to FieldValue.serverTimestamp()
+                ))
+            }
+        }.addOnSuccessListener { onDone() }
+            .addOnFailureListener { e -> onError(e.localizedMessage ?: "Could not review join request.") }
+    }
+
     fun submitReport(category: String, message: String, onDone: () -> Unit, onError: (String) -> Unit) {
         val uid = auth.currentUser?.uid
         if (uid == null) { onError("Secure connection is not ready. Please try again."); return }
