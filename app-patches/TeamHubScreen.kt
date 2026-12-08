@@ -44,9 +44,16 @@ fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: M
                     { busy = false; status = it })
             }, modifier = Modifier.fillMaxWidth()) { Text("Request Team Registration") }
         HorizontalDivider()
+        if (adminTeams.isNotEmpty()) {
+            HorizontalDivider()
+            Text("TEAM ADMIN • JOIN REQUESTS", style = MaterialTheme.typography.titleLarge)
+            adminTeams.forEach { adminTeam ->
+                TeamJoinRequestPanel(firebase, adminTeam, onStatus = { status = it })
+            }
+        }
         Text("ACTIVE TEAMS", style = MaterialTheme.typography.titleLarge)
         if (teams.isEmpty()) Text("No active teams are listed yet.")
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.heightIn(max = 240.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(teams, key = { it["teamId"].toString() }) { team ->
                 val name = team["teamName"]?.toString() ?: team["name"]?.toString() ?: "Team"
                 Card(onClick = { selectedTeam = team }, modifier = Modifier.fillMaxWidth()) {
@@ -56,13 +63,6 @@ fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: M
                         Text(if (selectedTeam?.get("teamId") == team["teamId"]) "Selected" else "Tap to request joining")
                     }
                 }
-            }
-        }
-        if (adminTeams.isNotEmpty()) {
-            HorizontalDivider()
-            Text("TEAM ADMIN • JOIN REQUESTS", style = MaterialTheme.typography.titleLarge)
-            adminTeams.forEach { adminTeam ->
-                TeamJoinRequestPanel(firebase, adminTeam, onStatus = { status = it })
             }
         }
         selectedTeam?.let { team ->
