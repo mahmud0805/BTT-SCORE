@@ -40,6 +40,14 @@ jobs:
 
           echo "Project directory: $PROJECT_DIR"
 
+      - name: Upload source for implementation audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: BTT-SCORE-SOURCE-AUDIT
+          path: project/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
