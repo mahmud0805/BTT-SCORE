@@ -57,7 +57,7 @@ jobs:
               marker = '    id("org.jetbrains.kotlin.plugin.compose") version "2.1.0" apply false'
               if marker not in root_text:
                   raise SystemExit("Could not locate root plugins block")
-              root.write_text(root_text.replace(marker, marker + "\\n" + plugin_line))
+              root.write_text(root_text.replace(marker, marker + "\n" + plugin_line))
 
           app_text = app.read_text()
           app_plugin = '    id("com.google.gms.google-services")'
