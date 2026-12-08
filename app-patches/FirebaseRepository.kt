@@ -23,7 +23,8 @@ class FirebaseRepository {
             val rows = snapshot?.documents.orEmpty().mapNotNull { doc ->
                 val id = doc.getLong("id") ?: doc.id.toLongOrNull() ?: return@mapNotNull null
                 val name = doc.getString("name") ?: return@mapNotNull null
-                Player(id, name, doc.getString("number") ?: "", doc.getString("position") ?: "Forward",\n                    doc.getString("userId") ?: "", doc.getString("accountType") ?: "GUEST")
+                Player(id, name, doc.getString("number") ?: "", doc.getString("position") ?: "Forward",
+                    doc.getString("userId") ?: "", doc.getString("accountType") ?: "GUEST")
             }
             onData(rows)
         }
