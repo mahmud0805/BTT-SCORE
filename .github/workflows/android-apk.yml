@@ -53,6 +53,7 @@ jobs:
           python3 app-patches/admin_dashboard.py "$PROJECT_DIR"
           cp app-patches/FirebaseRepository.kt "$PROJECT_DIR/app/src/main/java/com/bttscore/app/FirebaseRepository.kt"
           python3 app-patches/match_events_cloud.py "$PROJECT_DIR"
+          python3 app-patches/progress_dashboard.py "$PROJECT_DIR"
           echo "Admin access and cloud match-event patches applied."
 
           PROJECT_DIR="$PROJECT_DIR" python3 - <<'PY'
