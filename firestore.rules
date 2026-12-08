@@ -7,11 +7,34 @@ service cloud.firestore {
     }
 
     // Public team information: readable by everyone; only trusted admins write.
+    // Multi-team platform foundation. Team records are public-readable;
+    // only trusted platform/team admins may create or change them.
+    match /teams/{teamId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /teamMemberships/{membershipId} {
+      allow read: if signedIn() && (resource.data.userUid == request.auth.uid || isAdmin());
+      allow create: if signedIn() && request.resource.data.userUid == request.auth.uid
+        && request.resource.data.status == 'Pending';
+      allow update, delete: if isAdmin();
+    }
+    match /joinRequests/{requestId} {
+      allow create: if signedIn()
+        && request.resource.data.userUid == request.auth.uid
+        && request.resource.data.status == 'Pending';
+      allow read, update, delete: if isAdmin();
+    }
+
     match /players/{playerId} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
     }
     match /matches/{matchId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /matchEvents/{eventId} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
     }
