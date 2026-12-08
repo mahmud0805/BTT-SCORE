@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'BTT_SCORE_Cloud_Build_Ready.zip'
+      - 'google-services.json'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -37,8 +38,41 @@ jobs:
 
           PROJECT_DIR=$(dirname "$SETTINGS_FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
           echo "Project directory: $PROJECT_DIR"
+
+      - name: Configure Firebase SDK
+        run: |
+          cp google-services.json "$PROJECT_DIR/app/google-services.json"
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("$PROJECT_DIR") / "build.gradle.kts"
+          app = Path("$PROJECT_DIR") / "app" / "build.gradle.kts"
+
+          root_text = root.read_text()
+          plugin_line = '    id("com.google.gms.google-services") version "4.4.2" apply false'
+          if "com.google.gms.google-services" not in root_text:
+              root.write_text(root_text.rstrip() + "\n" + plugin_line + "\n")
+
+          app_text = app.read_text()
+          app_plugin = '    id("com.google.gms.google-services")'
+          if "com.google.gms.google-services" not in app_text:
+              app_text = app_text.replace(
+                  '    id("org.jetbrains.kotlin.plugin.compose")',
+                  '    id("org.jetbrains.kotlin.plugin.compose")\n' + app_plugin
+              )
+
+          firebase_dependencies = '''
+              implementation(platform("com.google.firebase:firebase-bom:33.9.0"))
+              implementation("com.google.firebase:firebase-auth")
+              implementation("com.google.firebase:firebase-firestore")
+          '''
+          if "firebase-bom" not in app_text:
+              app_text = app_text.replace("\ndependencies {", "\ndependencies {\n" + firebase_dependencies)
+          app.write_text(app_text)
+          print("Firebase config, Google Services plugin, Auth and Firestore dependencies configured.")
+          PY
 
       - name: Upload source for implementation audit
         uses: actions/upload-artifact@v4
@@ -65,7 +99,6 @@ jobs:
               }
           }
           EOF
-
           echo "Java 17 compatibility override prepared."
 
       - name: Build APK
@@ -79,12 +112,10 @@ jobs:
       - name: Verify APK
         run: |
           APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -print -quit)
-
           if [ -z "$APK" ]; then
             echo "ERROR: APK was not generated!"
             exit 1
           fi
-
           echo "APK successfully generated: $APK"
 
       - name: Upload APK
