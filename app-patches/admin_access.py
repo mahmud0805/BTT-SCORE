@@ -15,7 +15,7 @@ if imp not in s:
     s = s.replace(anchor, anchor + "\n" + imp, 1)
 
 import re
-pattern = r'(?m)^\s*else -> SimpleScreen\\("Settings",.*$'
+pattern = r'(?m)^\s*else -> SimpleScreen\("Settings",.*$'
 s, count = re.subn(pattern, '                else -> AdminAccessScreen(firebase, cloudState, cloudReady, Modifier.padding(padding))', s, count=1)
 if count != 1:
     raise SystemExit("Settings branch not found; refusing to patch")
