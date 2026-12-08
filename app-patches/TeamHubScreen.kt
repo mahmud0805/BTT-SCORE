@@ -11,6 +11,7 @@ import com.google.firebase.firestore.ListenerRegistration
 @Composable
 fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: Modifier = Modifier) {
     var teams by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
+    var adminTeams by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
     var selectedTeam by remember { mutableStateOf<Map<String, Any>?>(null) }
     var teamName by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
@@ -22,8 +23,12 @@ fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: M
     var busy by remember { mutableStateOf(false) }
     DisposableEffect(firebase, cloudReady) {
         var listener: ListenerRegistration? = null
-        if (cloudReady) listener = firebase.listenPublicTeams({ teams = it }, { status = it })
-        onDispose { listener?.remove() }
+        var adminListener: ListenerRegistration? = null
+        if (cloudReady) {
+            listener = firebase.listenPublicTeams({ teams = it }, { status = it })
+            adminListener = firebase.listenMyAdminTeams({ adminTeams = it }, { status = it })
+        }
+        onDispose { listener?.remove(); adminListener?.remove() }
     }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("TEAM HUB", style = MaterialTheme.typography.headlineMedium)
@@ -53,6 +58,13 @@ fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: M
                 }
             }
         }
+        if (adminTeams.isNotEmpty()) {
+            HorizontalDivider()
+            Text("TEAM ADMIN • JOIN REQUESTS", style = MaterialTheme.typography.titleLarge)
+            adminTeams.forEach { adminTeam ->
+                TeamJoinRequestPanel(firebase, adminTeam, onStatus = { status = it })
+            }
+        }
         selectedTeam?.let { team ->
             Text("Join ${team["teamName"] ?: team["name"] ?: "selected team"}", style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(playerName, { playerName = it }, label = { Text("Player name") }, modifier = Modifier.fillMaxWidth())
@@ -67,5 +79,48 @@ fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: M
                 }, modifier = Modifier.fillMaxWidth()) { Text("Send Join Request") }
         }
         if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+
+@Composable
+private fun TeamJoinRequestPanel(
+    firebase: FirebaseRepository,
+    team: Map<String, Any>,
+    onStatus: (String) -> Unit
+) {
+    val teamId = team["teamId"]?.toString() ?: return
+    val teamName = team["teamName"]?.toString() ?: team["name"]?.toString() ?: "Team"
+    var requests by remember(teamId) { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
+    var busyId by remember(teamId) { mutableStateOf("") }
+    DisposableEffect(firebase, teamId) {
+        val listener = firebase.listenPendingJoinRequests(teamId, { requests = it }, { onStatus(it) })
+        onDispose { listener.remove() }
+    }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(teamName, style = MaterialTheme.typography.titleMedium)
+            if (requests.isEmpty()) Text("No pending join requests.")
+            requests.forEach { request ->
+                val requestId = request["requestId"]?.toString().orEmpty()
+                Text(request["playerName"]?.toString() ?: "Player")
+                Text("Jersey: ${request["jerseyNumber"] ?: "—"} • ${request["position"] ?: "—"}")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(enabled = busyId.isEmpty(), onClick = {
+                        busyId = requestId
+                        firebase.reviewJoinRequest(teamId, requestId, true,
+                            { busyId = ""; onStatus("Player approved and added to team.") },
+                            { busyId = ""; onStatus(it) })
+                    }) { Text(if (busyId == requestId) "Working…" else "Approve") }
+                    OutlinedButton(enabled = busyId.isEmpty(), onClick = {
+                        busyId = requestId
+                        firebase.reviewJoinRequest(teamId, requestId, false,
+                            { busyId = ""; onStatus("Join request rejected.") },
+                            { busyId = ""; onStatus(it) })
+                    }) { Text("Reject") }
+                }
+                HorizontalDivider()
+            }
+        }
     }
 }
