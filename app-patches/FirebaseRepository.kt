@@ -208,19 +208,17 @@ class FirebaseRepository {
             .addSnapshotListener { _, error -> if (error != null) onError(error.localizedMessage ?: "Admin teams unavailable") }
         return db.collection("teamMemberships")
             .whereEqualTo("userUid", uid)
-            .whereEqualTo("role", "ADMIN")
-            .whereEqualTo("status", "Active")
             .addSnapshotListener { snapshot, error ->
                 if (error != null) { onError(error.localizedMessage ?: "Admin teams unavailable"); return@addSnapshotListener }
-                onData(snapshot?.documents.orEmpty().map { it.data.orEmpty() + mapOf("membershipId" to it.id) })
+                onData(snapshot?.documents.orEmpty().filter { it.getString("role") == "ADMIN" && it.getString("status") == "Active" }.map { it.data.orEmpty() + mapOf("membershipId" to it.id) })
             }
     }
 
     fun listenPendingJoinRequests(teamId: String, onData: (List<Map<String, Any>>) -> Unit, onError: (String) -> Unit): ListenerRegistration {
-        return db.collection("joinRequests").whereEqualTo("teamId", teamId).whereEqualTo("status", "Pending")
+        return db.collection("joinRequests").whereEqualTo("teamId", teamId)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) { onError(error.localizedMessage ?: "Join requests unavailable"); return@addSnapshotListener }
-                onData(snapshot?.documents.orEmpty().map { it.data.orEmpty() + mapOf("requestId" to it.id) })
+                onData(snapshot?.documents.orEmpty().filter { it.getString("status") == "Pending" }.map { it.data.orEmpty() + mapOf("requestId" to it.id) })
             }
     }
 
