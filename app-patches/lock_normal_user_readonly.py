@@ -61,3 +61,22 @@ s = s.replace('''        Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
 # Guard the event dialog even if future UI state changes.
 s = s.replace('''    if (showEventDialog) {''','''    if (showEventDialog && !readOnly) {''', 1)
 p.write_text(s)
+
+# Keep the public Squad screen read-only as well.
+s = re.sub(r'("Squad"\s*->\s*SquadScreen\(\s*players\s*=\s*players,)', r'\1\n                    readOnly = true,', s, count=1)
+s = s.replace(
+    'private fun SquadScreen(players: List<Player>, onSave: (List<Player>) -> Unit, modifier: Modifier = Modifier) {',
+    'private fun SquadScreen(players: List<Player>, readOnly: Boolean, onSave: (List<Player>) -> Unit, modifier: Modifier = Modifier) {',
+    1
+)
+s = s.replace('Button(onClick = { showAdd = true }) { Text("+ Add Player") }',
+              'if (!readOnly) Button(onClick = { showAdd = true }) { Text("+ Add Player") }', 1)
+s = s.replace('TextButton(onClick = { editing = player }) { Text("Edit") }',
+              'if (!readOnly) TextButton(onClick = { editing = player }) { Text("Edit") }', 1)
+s = s.replace('if (showAdd) PlayerEditor(', 'if (showAdd && !readOnly) PlayerEditor(', 1)
+s = s.replace('editing?.let { selected ->', 'if (!readOnly) editing?.let { selected ->', 1)
+s = s.replace(
+    'Spacer(Modifier.height(12.dp))\n        OutlinedTextField(',
+    'if (readOnly) Text("VIEW ONLY • Squad updates are managed by BTT Admin.", color = Color.LightGray, fontSize = 11.sp)\n        Spacer(Modifier.height(12.dp))\n        OutlinedTextField(',
+    1
+)
