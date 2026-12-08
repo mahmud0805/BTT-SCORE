@@ -50,6 +50,7 @@ jobs:
           python3 app-patches/premium_squad.py "$PROJECT_DIR"
           python3 app-patches/player_identity_schema.py "$PROJECT_DIR"
           python3 app-patches/admin_access.py "$PROJECT_DIR"
+          echo "Admin access patch revision 2 applied."
           cp app-patches/FirebaseRepository.kt "$PROJECT_DIR/app/src/main/java/com/bttscore/app/FirebaseRepository.kt"
 
           PROJECT_DIR="$PROJECT_DIR" python3 - <<'PY'
