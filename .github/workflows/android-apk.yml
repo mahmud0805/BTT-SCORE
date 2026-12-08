@@ -5,6 +5,7 @@ on:
     paths:
       - 'BTT_SCORE_Cloud_Build_Ready.zip'
       - 'google-services.json'
+      - 'app-patches/**'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -43,6 +44,8 @@ jobs:
       - name: Configure Firebase SDK
         run: |
           cp google-services.json "$PROJECT_DIR/app/google-services.json"
+          python3 app-patches/integrate_firebase.py "$PROJECT_DIR"
+          cp app-patches/FirebaseRepository.kt "$PROJECT_DIR/app/src/main/java/com/bttscore/app/FirebaseRepository.kt"
 
           PROJECT_DIR="$PROJECT_DIR" python3 - <<'PY'
           import os
