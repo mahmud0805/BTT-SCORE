@@ -12,13 +12,13 @@ if imp not in s:
     anchor = "import androidx.compose.ui.text.input.KeyboardType"
     if anchor not in s:
         raise SystemExit("KeyboardType import anchor missing")
-    s = s.replace(anchor, anchor + "\\n" + imp, 1)
+    s = s.replace(anchor, anchor + "\n" + imp, 1)
 
-old = '''                else -> SimpleScreen("Settings", "Team: BSI TECH TITANS\\\\nTheme: Black + White + Electric Blue\\\\nRating: Automatic only", Modifier.padding(padding))'''
-new = '''                else -> AdminAccessScreen(firebase, cloudState, cloudReady, Modifier.padding(padding))'''
-if old not in s:
-    raise SystemExit("Exact Settings screen not found; refusing to patch")
-s = s.replace(old, new, 1)
+import re
+pattern = r'(?m)^\\s*else -> SimpleScreen\\("Settings",.*$'
+s, count = re.subn(pattern, '                else -> AdminAccessScreen(firebase, cloudState, cloudReady, Modifier.padding(padding))', s, count=1)
+if count != 1:
+    raise SystemExit("Settings branch not found; refusing to patch")
 
 screen = r'''@Composable
 private fun AdminAccessScreen(
