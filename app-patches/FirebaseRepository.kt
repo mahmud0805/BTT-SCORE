@@ -4,6 +4,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.WriteBatch
 
 class FirebaseRepository {
     private val auth = FirebaseAuth.getInstance()
@@ -22,10 +23,7 @@ class FirebaseRepository {
             onError("Admin ID is not recognized.")
             return
         }
-        if (password.isBlank()) {
-            onError("Enter the admin password.")
-            return
-        }
+        if (password.isBlank()) { onError("Enter the admin password."); return }
         auth.signInWithEmailAndPassword("bttscore110@bttscore.app", password)
             .addOnSuccessListener { result ->
                 val user = result.user
@@ -35,9 +33,8 @@ class FirebaseRepository {
                 } else {
                     user.getIdToken(true)
                         .addOnSuccessListener { token ->
-                            if (token.claims["admin"] == true) {
-                                onReady()
-                            } else {
+                            if (token.claims["admin"] == true) onReady()
+                            else {
                                 auth.signOut()
                                 signInAnonymously({}, {})
                                 onError("This account is not authorized as BTT Admin.")
@@ -50,9 +47,7 @@ class FirebaseRepository {
                         }
                 }
             }
-            .addOnFailureListener { error ->
-                onError(error.localizedMessage ?: "Admin login failed.")
-            }
+            .addOnFailureListener { error -> onError(error.localizedMessage ?: "Admin login failed.") }
     }
 
     fun signOutAdmin(onDone: () -> Unit) {
@@ -84,6 +79,63 @@ class FirebaseRepository {
             }
             onData(rows)
         }
+    }
+
+    private fun replaceCollection(
+        collection: String,
+        rows: List<Map<String, Any>>,
+        onDone: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (auth.currentUser == null) { onError("Secure connection is not ready."); return }
+        val ref = db.collection(collection)
+        ref.get().addOnSuccessListener { snapshot ->
+            if (snapshot.size() + rows.size > 500) {
+                onError("This update exceeds Firestore's 500-write batch limit.")
+                return@addOnSuccessListener
+            }
+            val batch: WriteBatch = db.batch()
+            snapshot.documents.forEach { batch.delete(it.reference) }
+            rows.forEach { row ->
+                val id = row["id"]?.toString()
+                if (id.isNullOrBlank()) {
+                    onError("A record is missing its unique ID.")
+                    return@addOnSuccessListener
+                }
+                batch.set(ref.document(id), row)
+            }
+            batch.commit()
+                .addOnSuccessListener { onDone() }
+                .addOnFailureListener { error -> onError(error.localizedMessage ?: "Cloud save failed. Check Admin permission.") }
+        }.addOnFailureListener { error ->
+            onError(error.localizedMessage ?: "Could not load current cloud records.")
+        }
+    }
+
+    fun replacePlayers(players: List<Player>, onDone: () -> Unit, onError: (String) -> Unit) {
+        val registeredIds = players.filter { it.accountType == "REGISTERED" }.map { it.userId.trim().lowercase() }
+        if (registeredIds.any { it.isBlank() } || registeredIds.size != registeredIds.distinct().size) {
+            onError("Registered Player User IDs must be present and unique.")
+            return
+        }
+        val rows = players.map { p ->
+            hashMapOf<String, Any>(
+                "id" to p.id, "name" to p.name, "number" to p.number,
+                "position" to p.position, "userId" to p.userId,
+                "accountType" to p.accountType
+            )
+        }
+        replaceCollection("players", rows, onDone, onError)
+    }
+
+    fun replaceMatches(matches: List<MatchRecord>, onDone: () -> Unit, onError: (String) -> Unit) {
+        val rows = matches.map { m ->
+            hashMapOf<String, Any>(
+                "id" to m.id, "opponent" to m.opponent, "date" to m.date,
+                "venue" to m.venue, "homeAway" to m.homeAway, "status" to m.status
+            )
+        }
+        replaceCollection("matches", rows, onDone, onError)
     }
 
     fun submitReport(category: String, message: String, onDone: () -> Unit, onError: (String) -> Unit) {
