@@ -80,3 +80,5 @@ s = s.replace(
     'if (readOnly) Text("VIEW ONLY • Squad updates are managed by BTT Admin.", color = Color.LightGray, fontSize = 11.sp)\n        Spacer(Modifier.height(12.dp))\n        OutlinedTextField(',
     1
 )
+
+p.write_text(s)
