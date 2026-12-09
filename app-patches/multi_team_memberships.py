@@ -50,8 +50,8 @@ if 'fun listenMyTeamMemberships' not in r:
 s=hub.read_text()
 s=s.replace('    var adminTeams by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }','''    var adminTeams by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
     var myTeams by remember { mutableStateOf<List<Map<String, Any>>>(emptyList()) }''')
-s=s.replace('        var adminListener: ListenerRegistration? = null','        var adminListener: ListenerRegistration? = null
-        var membershipListener: ListenerRegistration? = null')
+s=s.replace('        var adminListener: ListenerRegistration? = null', '''        var adminListener: ListenerRegistration? = null
+        var membershipListener: ListenerRegistration? = null''')
 s=s.replace('            adminListener = firebase.listenMyAdminTeams({ adminTeams = it }, { status = it })','''            adminListener = firebase.listenMyAdminTeams({ adminTeams = it }, { status = it })
             membershipListener = firebase.listenMyTeamMemberships({ myTeams = it }, { status = it })''')
 s=s.replace('onDispose { listener?.remove(); adminListener?.remove(); registrationListener?.remove() }','onDispose { listener?.remove(); adminListener?.remove(); membershipListener?.remove(); registrationListener?.remove() }')
