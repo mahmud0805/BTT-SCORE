@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BTT SCORE • Live Overlay</title>
+<style>
+:root{color-scheme:dark;--bg:#080d16;--panel:#111d2d;--blue:#168bff;--white:#f4f7fb;--muted:#9fb0c4}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:transparent;font-family:Inter,Arial,sans-serif;color:var(--white)}
+body{display:flex;align-items:flex-start;justify-content:center;padding:2.2vh 2vw}
+.wrap{width:min(100%,1100px);background:linear-gradient(135deg,rgba(8,13,22,.97),rgba(17,29,45,.97));border:1px solid rgba(92,166,255,.45);border-radius:18px;box-shadow:0 12px 42px #0008;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;background:#0d1725;border-bottom:1px solid #ffffff18}
+.brand{font-weight:900;letter-spacing:.16em;color:#7fc2ff;font-size:clamp(11px,1.5vw,16px)}.live{font-size:clamp(10px,1.2vw,13px);font-weight:800;letter-spacing:.12em;color:#9eacbd}.live.on{color:#ff555d}
+.scoreline{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;padding:22px 24px 16px}
+.team{min-width:0}.team:last-child{text-align:right}.teamname{font-weight:850;font-size:clamp(19px,3.5vw,38px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sub{font-size:clamp(10px,1.3vw,14px);color:var(--muted);margin-top:5px}
+.score{font-weight:950;font-variant-numeric:tabular-nums;font-size:clamp(38px,7vw,76px);letter-spacing:.04em;white-space:nowrap}
+.clockrow{display:flex;justify-content:center;gap:12px;align-items:center;padding:0 18px 15px;color:#b8c9dc;font-size:clamp(11px,1.5vw,16px);font-weight:700}
+.clock{font-variant-numeric:tabular-nums;font-size:clamp(17px,2.3vw,25px);color:white}.period{color:#7fc2ff}
+.events{display:flex;justify-content:space-between;gap:20px;padding:10px 20px 14px;border-top:1px solid #ffffff18;font-size:clamp(10px,1.25vw,14px);color:#c5d2e0;min-height:38px}
+.eventcol{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.eventcol:last-child{text-align:right}
+.foot{display:flex;justify-content:space-between;padding:7px 18px;background:#0a1320;color:#71869f;font-size:10px;letter-spacing:.08em}
+select{position:fixed;right:12px;bottom:12px;max-width:240px;background:#111d2d;color:#dbeafe;border:1px solid #45617f;border-radius:7px;padding:6px;font-size:12px;opacity:.18}select:hover,select:focus{opacity:1}
+.error{padding:24px;text-align:center;color:#ffb8b8;font-size:14px}.hidden{display:none}
+@media(max-width:520px){.scoreline{gap:8px;padding:17px 12px 12px}.events{padding:8px 12px}.top{padding:8px 12px}}
+</style>
+</head>
+<body>
+<div class="wrap" id="overlay">
+ <div class="top"><div class="brand">BTT SCORE</div><div class="live" id="status">CONNECTING</div></div>
+ <div class="scoreline">
+  <div class="team"><div class="teamname">BTT</div><div class="sub" id="leftMeta">HOME</div></div>
+  <div class="score" id="score">0 - 0</div>
+  <div class="team"><div class="teamname" id="opponent">OPPONENT</div><div class="sub" id="rightMeta">AWAY</div></div>
+ </div>
+ <div class="clockrow"><span class="period" id="period">1ST HALF</span><span class="clock" id="clock">00:00</span><span id="clockState">CLOCK STOPPED</span></div>
+ <div class="events"><div class="eventcol" id="leftEvents">No goal events yet</div><div class="eventcol" id="rightEvents"></div></div>
+ <div class="foot"><span>LIVE MATCH GRAPHIC</span><span id="venue">BTT TECH TITANS</span></div>
+</div>
+<select id="matchPicker" aria-label="Choose match"></select>
+<div class="error hidden" id="error"></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+(() => {
+ const firebaseConfig = {
+  apiKey: "AIzaSyB7gD-HXh8DjBfZnMCiYiDwGAgOCT6JsZ4",
+  projectId: "btt-score",
+  appId: "1:1032685776948:android:8479d73c9fd521b57b1a61"
+ };
+ const $ = id => document.getElementById(id);
+ const params = new URLSearchParams(location.search);
+ const requestedId = params.get("match");
+ let matches = [], events = [], selectedId = requestedId ? Number(requestedId) : null;
+ let selected = null, serverNow = Date.now(), lastClockSync = Date.now();
+ const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const err = msg => { $("error").textContent = msg; $("error").classList.remove("hidden"); $("status").textContent = "OFFLINE"; };
+ try {
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+  db.collection("matches").onSnapshot(snapshot => {
+   matches = snapshot.docs.map(d => ({...d.data(), id: Number(d.data().id ?? d.id)})).filter(m => Number.isFinite(m.id));
+   matches.sort((a,b) => Number(b.id)-Number(a.id));
+   renderPicker();
+   chooseMatch();
+   $("error").classList.add("hidden");
+  }, e => err("Cannot read public match data: " + e.message));
+  db.collection("matchEvents").onSnapshot(snapshot => {
+   events = snapshot.docs.map(d => d.data());
+   render();
+  }, e => err("Cannot read match events: " + e.message));
+ } catch(e) { err("Firebase connection failed: " + e.message); }
+ function renderPicker(){
+  const picker=$("matchPicker"), old=String(selectedId ?? "");
+  picker.innerHTML = '<option value="">Auto: live / latest match</option>' + matches.map(m =>
+   '<option value="'+safe(m.id)+'">'+safe("BTT vs "+(m.opponent||"Opponent")+" • "+(m.status||""))+'</option>').join("");
+  picker.value=matches.some(m=>String(m.id)===old)?old:"";
+  picker.onchange=()=>{selectedId=picker.value?Number(picker.value):null;chooseMatch();};
+ }
+ function chooseMatch(){
+  if(selectedId!=null) selected=matches.find(m=>m.id===selectedId)||null;
+  else selected=matches.find(m=>String(m.status||"").toLowerCase()==="live") ||
+   matches.find(m=>!["completed","cancelled"].includes(String(m.status||"").toLowerCase())) || matches[0] || null;
+  render();
+ }
+ function fmt(sec){sec=Math.max(0,Math.floor(sec));return String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");}
+ function render(){
+  if(!selected){$("opponent").textContent="NO MATCH";$("score").textContent="—";$("status").textContent="WAITING FOR MATCH";return;}
+  const id=Number(selected.id);
+  const list=events.filter(e=>Number(e.matchId)===id);
+  const goals=list.filter(e=>["Goal","Penalty Goal"].includes(String(e.eventType)));
+  const against=list.filter(e=>String(e.eventType)==="Opponent Goal");
+  $("opponent").textContent=selected.opponent||"Opponent";
+  $("score").textContent=goals.length+" - "+against.length;
+  $("leftMeta").textContent=(selected.homeAway||"HOME").toUpperCase();
+  $("rightMeta").textContent="AWAY";
+  $("period").textContent=String(selected.period||"1st Half").toUpperCase();
+  $("venue").textContent=selected.venue||"BTT TECH TITANS";
+  $("status").textContent=String(selected.status||"SCHEDULED").toUpperCase();
+  $("status").classList.toggle("on",String(selected.status||"").toLowerCase()==="live");
+  const names=goals.slice(-3).map(e=>safe(e.playerName)+(e.minute?" "+safe(e.minute)+"'":""));
+  const opp=against.slice(-3).map(e=>safe(e.minute||"")+"'");
+  $("leftEvents").textContent=names.length?"⚽ "+names.join("  •  "):"No BTT goals yet";
+  $("rightEvents").textContent=opp.length?opp.join("  •  "):"";
+  const elapsed=Number(selected.elapsedSeconds||0)+(String(selected.clockState)==="RUNNING"&&Number(selected.clockStartedAtMillis)>0?Math.max(0,Math.floor((Date.now()-Number(selected.clockStartedAtMillis))/1000)):0);
+  $("clock").textContent=fmt(elapsed);
+  $("clockState").textContent=String(selected.clockState)==="RUNNING"?"LIVE CLOCK":String(selected.status).toLowerCase()==="completed"?"FULL TIME":String(selected.clockState||"STOPPED")==="PAUSED"?"CLOCK PAUSED":"CLOCK STOPPED";
+ }
+ setInterval(()=>{if(selected) render();},1000);
+})();
+</script>
+</body></html>
