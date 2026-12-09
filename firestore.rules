@@ -198,7 +198,7 @@ service cloud.firestore {
         && request.resource.data.originalRating == 50
         && request.resource.data.boosterTier == 'NONE'
         && request.resource.data.boosterPercent == 0
-        && request.resource.data.updatedAt == request.time;
+        && request.resource.data.updatedAt == request.time);
       allow update: if (
           (isLegacyAdmin() || isPlatformAdmin())
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
