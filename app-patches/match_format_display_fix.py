@@ -8,7 +8,7 @@ old = '''                            if (match.attendance.isNotEmpty()) {
                                 Text("Squad attendance: " + match.attendance.values.count { it == "PRESENT" } + " present / " + match.attendance.size + " marked",
                                     color = Color(0xFF70C8FF), fontSize = 10.sp)
                             }'''
-new = '''                            Text("Format: \${match.matchFormat}", color = Color(0xFF70C8FF), fontSize = 10.sp)
+new = '''                            Text("Format: ${match.matchFormat}", color = Color(0xFF70C8FF), fontSize = 10.sp)
                             if (match.attendance.isNotEmpty()) {
                                 Text("Squad attendance: " + match.attendance.values.count { it == "PRESENT" } + " present / " + match.attendance.size + " marked",
                                     color = Color(0xFF70C8FF), fontSize = 10.sp)
