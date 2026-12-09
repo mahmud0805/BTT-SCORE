@@ -172,6 +172,8 @@ service cloud.firestore {
     // A linked player may only spend an existing coin balance on one active booster.
     match /playerRewards/{playerId} {
       allow read: if isLegacyAdmin() || isPlatformAdmin()
+        || (signedIn() && exists(/databases/$(database)/documents/players/$(playerId))
+          && get(/databases/$(database)/documents/players/$(playerId)).data.userId == request.auth.uid)
         || (signedIn() && resource.data.userUid == request.auth.uid);
       allow create: if signedIn()
         && exists(/databases/$(database)/documents/players/$(playerId))
@@ -184,7 +186,8 @@ service cloud.firestore {
         && request.resource.data.coins == 0
         && request.resource.data.originalRating == 50
         && request.resource.data.boosterTier == 'NONE'
-        && request.resource.data.boosterPercent == 0;
+        && request.resource.data.boosterPercent == 0
+        && request.resource.data.updatedAt == request.time;
       allow update: if (
           (isLegacyAdmin() || isPlatformAdmin())
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
