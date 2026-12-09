@@ -56,6 +56,7 @@ jobs:
           python3 app-patches/match_events_cloud.py "$PROJECT_DIR"
           python3 app-patches/progress_dashboard.py "$PROJECT_DIR"
           cp app-patches/TeamHubScreen.kt "$PROJECT_DIR/app/src/main/java/com/bttscore/app/TeamHubScreen.kt"
+          cp app-patches/PlayerProfilesScreen.kt "$PROJECT_DIR/app/src/main/java/com/bttscore/app/PlayerProfilesScreen.kt"
           python3 app-patches/team_hub_ui.py "$PROJECT_DIR"
           echo "Admin access and cloud match-event patches applied."
 
