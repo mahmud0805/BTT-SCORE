@@ -10,9 +10,9 @@ if 'fun listenMyTeamMemberships' not in r:
         val uid = auth.currentUser?.uid ?: return db.collection("teamMemberships").whereEqualTo("userUid", "__no_user__")
             .addSnapshotListener { _, error -> if (error != null) onError(error.localizedMessage ?: "Memberships unavailable.") }
         return db.collection("teamMemberships").whereEqualTo("userUid", uid)
-            .whereEqualTo("status", "Active").addSnapshotListener { snapshot, error ->
+            .addSnapshotListener { snapshot, error ->
                 if (error != null) { onError(error.localizedMessage ?: "Memberships unavailable."); return@addSnapshotListener }
-                val memberships = snapshot?.documents.orEmpty()
+                val memberships = snapshot?.documents.orEmpty().filter { it.getString("status") == "Active" }
                 if (memberships.isEmpty()) { onData(emptyList()); return@addSnapshotListener }
                 val results = java.util.Collections.synchronizedList(mutableListOf<Map<String, Any>>())
                 var remaining = memberships.size
