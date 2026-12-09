@@ -3,11 +3,19 @@ import sys
 root = Path(sys.argv[1])
 main = root / "app/src/main/java/com/bttscore/app/MainActivity.kt"
 s = main.read_text()
-s = s.replace('listOf("Home", "Matches", "Progress", "Squad", "Report", "Contact", "Settings")',
-              'listOf("Home", "Matches", "Progress", "Squad", "Teams", "Report", "Contact", "Settings")', 1)
+old_tabs = 'listOf("Home", "Matches", "Progress", "Squad", "Teams", "Report", "Contact", "Settings")'
+new_tabs = 'listOf("Home", "Matches", "Progress", "Squad", "Players", "Teams", "Report", "Contact", "Settings")'
+if old_tabs in s:
+    s = s.replace(old_tabs, new_tabs, 1)
+elif new_tabs not in s:
+    raise SystemExit("Could not find bottom navigation tabs")
 needle = '                "Progress" -> ProgressScreen(players, matches, matchEvents, Modifier.padding(padding))'
-if '"Teams" -> TeamHubScreen' not in s:
+route = '                "Players" -> PlayerProfilesScreen(players, matches, matchEvents, Modifier.padding(padding))'
+if '"Players" -> PlayerProfilesScreen' not in s:
     if needle not in s: raise SystemExit("Could not find Progress route in MainActivity.kt")
-    s = s.replace(needle, needle + '\n                "Teams" -> TeamHubScreen(firebase, cloudReady, Modifier.padding(padding))', 1)
+    s = s.replace(needle, needle + '\n' + route, 1)
+if '"Teams" -> TeamHubScreen' not in s:
+    if route not in s: raise SystemExit("Could not find Players route")
+    s = s.replace(route, route + '\n                "Teams" -> TeamHubScreen(firebase, cloudReady, Modifier.padding(padding))', 1)
 main.write_text(s)
-print("Team Hub navigation and route added.")
+print("Player Profiles and Team Hub navigation routes added.")
