@@ -29,7 +29,7 @@ private fun PlayerAccountScreen(firebase: FirebaseRepository, context: Context, 
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(if (guest) "GUEST ACCOUNT" else "PERMANENT ACCOUNT", color = if (guest) Color(0xFFFFC857) else Color(0xFF42D392), fontWeight = FontWeight.Bold)
-                Text(if (guest) "Your current guest identity is saved on this device. Secure it with an email and password so you can sign in again later." else "Signed in as \${firebase.currentUserEmail()}", color = Color(0xFFB7C8D9), fontSize = 12.sp)
+                Text(if (guest) "Your current guest identity is saved on this device. Secure it with an email and password so you can sign in again later." else "Signed in as ${firebase.currentUserEmail()}", color = Color(0xFFB7C8D9), fontSize = 12.sp)
             }
         }
         if (guest) {
