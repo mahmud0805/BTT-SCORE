@@ -35,7 +35,7 @@ s=s.replace('''                matchListener = firebase.listenMatches(
                     onData = { updated ->
                         if (previousMatchStatuses.isNotEmpty()) {
                             updated.filter { previousMatchStatuses[it.id] != null && previousMatchStatuses[it.id] != it.status }.forEach { m ->
-                                val n = BttNotification("match-\${m.id}-\${m.status}-\${System.currentTimeMillis()}", "Match update", "BTT vs \${m.opponent}: \${m.status}", System.currentTimeMillis())
+                                val n = BttNotification("match-${m.id}-${m.status}-${System.currentTimeMillis()}", "Match update", "BTT vs ${m.opponent}: ${m.status}", System.currentTimeMillis())
                                 notifications = (listOf(n) + notifications).take(100); saveBttNotifications(context, notifications)
                             }
                         }
@@ -48,7 +48,7 @@ s=s.replace('''                eventListener = firebase.listenMatchEvents(
                         if (eventFeedInitialized) {
                             val known = matchEvents.map { it.id }.toSet()
                             updated.filter { it.id !in known }.forEach { e ->
-                                val n = BttNotification("event-\${e.id}", "Match event: \${e.eventType}", "\${e.playerName} • \${e.minute}", System.currentTimeMillis())
+                                val n = BttNotification("event-${e.id}", "Match event: ${e.eventType}", "${e.playerName} • ${e.minute}", System.currentTimeMillis())
                                 notifications = (listOf(n) + notifications).take(100); saveBttNotifications(context, notifications)
                             }
                         } else eventFeedInitialized = true
