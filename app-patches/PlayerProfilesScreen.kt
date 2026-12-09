@@ -8,6 +8,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import coil.compose.AsyncImage
 
 
 import androidx.compose.ui.Alignment
@@ -43,6 +47,7 @@ data class PlayerReward(
 
 @Composable
 fun PlayerProfilesScreen(
+    firebase: FirebaseRepository,
     players: List<Player>,
     matches: List<MatchRecord>,
     events: List<MatchEvent>,
@@ -54,7 +59,31 @@ fun PlayerProfilesScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedId by remember { mutableStateOf<Long?>(null) }
+    val context = LocalContext.current
+    var photoUrl by remember { mutableStateOf("") }
+    var photoStatus by remember { mutableStateOf("") }
+    var uploadingPhoto by remember { mutableStateOf(false) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            uploadingPhoto = true
+            photoStatus = "Uploading photo…"
+            firebase.uploadProfileImage(context, uri,
+                onDone = { url -> photoUrl = url; uploadingPhoto = false; photoStatus = "Profile photo updated." },
+                onError = { error -> uploadingPhoto = false; photoStatus = error }
+            )
+        }
+    }
     val selected = players.firstOrNull { it.id == selectedId }
+    DisposableEffect(selected?.userId) {
+        val uid = selected?.userId.orEmpty()
+        if (uid.isBlank()) {
+            photoUrl = ""
+            onDispose { }
+        } else {
+            val listener = firebase.listenUserProfile(uid, { profile -> photoUrl = profile["photoUrl"]?.toString().orEmpty() }, { photoStatus = it })
+            onDispose { listener.remove() }
+        }
+    }
     LaunchedEffect(selected?.id, selected?.userId, currentUid) {
         if (selected != null && currentUid.isNotBlank() && selected.userId == currentUid && selected.accountType == "REGISTERED") onEnsureWallet(selected.id)
     }
@@ -110,7 +139,17 @@ fun PlayerProfilesScreen(
                 Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("PLAYER CAREER CARD", color = blue, style = MaterialTheme.typography.labelLarge)
+                        if (photoUrl.isNotBlank()) {
+                            AsyncImage(model = photoUrl, contentDescription = "Player profile photo",
+                                modifier = Modifier.size(104.dp).background(panel, RoundedCornerShape(52.dp)))
+                        }
                         Text(player.name, color = white, style = MaterialTheme.typography.headlineSmall)
+                        if (player.accountType == "REGISTERED" && player.userId == currentUid && currentUid.isNotBlank()) {
+                            OutlinedButton(enabled = !uploadingPhoto, onClick = { photoPicker.launch("image/*") }) {
+                                Text(if (uploadingPhoto) "UPLOADING PHOTO…" else "CHANGE PROFILE PHOTO")
+                            }
+                            if (photoStatus.isNotBlank()) Text(photoStatus, color = blue, style = MaterialTheme.typography.bodySmall)
+                        }
                         Text("#${player.number} • ${player.position}", color = Color(0xFF9FB4C9))
                         HorizontalDivider(color = Color(0xFF263548))
                         Text("RECORDED PERFORMANCE", color = blue, style = MaterialTheme.typography.labelLarge)
