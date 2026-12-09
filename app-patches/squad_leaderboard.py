@@ -15,7 +15,10 @@ insert = '''        if (players.isNotEmpty()) {
                     val playerEvents = events.filter { it.playerName.equals(player.name, true) }
                     val goals = playerEvents.count { it.eventType.equals("Goal", true) || it.eventType.equals("Penalty Goal", true) }
                     val assists = playerEvents.count { it.eventType.equals("Assist", true) }
-                    val appearances = playerEvents.map { it.matchId }.distinct().size
+                    val eventMatchIds = playerEvents.map { it.matchId }.toSet()
+                    val lineupMatchIds = matches.filter { player.id in it.startingXI || player.id in it.substitutes }
+                        .map { it.id }.toSet()
+                    val appearances = (eventMatchIds + lineupMatchIds).size
                     Triple(player, goals, assists to appearances)
                 }.sortedWith(compareByDescending<Triple<Player, Int, Pair<Int, Int>>> { it.second }
                     .thenByDescending { it.third.first }.thenByDescending { it.third.second }.thenBy { it.first.name })
