@@ -1,6 +1,7 @@
 package com.bttscore.app
 
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.FieldValue
@@ -53,6 +54,42 @@ class FirebaseRepository {
     fun signOutAdmin(onDone: () -> Unit) {
         auth.signOut()
         signInAnonymously(onReady = { onDone() }, onError = { onDone() })
+    }
+
+    // Permanent player accounts. Linking keeps the current anonymous UID, so existing
+    // team memberships and join requests remain attached to the same player identity.
+    fun isCurrentUserAnonymous(): Boolean = auth.currentUser?.isAnonymous == true
+    fun currentUserEmail(): String = auth.currentUser?.email.orEmpty()
+
+    fun linkCurrentAccount(email: String, password: String, onDone: () -> Unit, onError: (String) -> Unit) {
+        val user = auth.currentUser
+        val normalizedEmail = email.trim().lowercase()
+        if (user == null || !user.isAnonymous) { onError("Only a temporary guest account can be linked here."); return }
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(normalizedEmail).matches()) { onError("Enter a valid email address."); return }
+        if (password.length < 6) { onError("Password must be at least 6 characters."); return }
+        user.linkWithCredential(EmailAuthProvider.getCredential(normalizedEmail, password))
+            .addOnSuccessListener { onDone() }
+            .addOnFailureListener { e -> onError(e.localizedMessage ?: "Could not secure this account.") }
+    }
+
+    fun signInPlayerAccount(email: String, password: String, onDone: () -> Unit, onError: (String) -> Unit) {
+        val normalizedEmail = email.trim().lowercase()
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(normalizedEmail).matches() || password.isBlank()) {
+            onError("Enter your registered email and password."); return
+        }
+        auth.signInWithEmailAndPassword(normalizedEmail, password)
+            .addOnSuccessListener { onDone() }
+            .addOnFailureListener { e -> onError(e.localizedMessage ?: "Player login failed.") }
+    }
+
+    fun sendPlayerPasswordReset(email: String, onDone: () -> Unit, onError: (String) -> Unit) {
+        val normalizedEmail = email.trim().lowercase()
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(normalizedEmail).matches()) {
+            onError("Enter the account email address first."); return
+        }
+        auth.sendPasswordResetEmail(normalizedEmail)
+            .addOnSuccessListener { onDone() }
+            .addOnFailureListener { e -> onError(e.localizedMessage ?: "Password reset email could not be sent.") }
     }
 
     fun listenPlayers(onData: (List<Player>) -> Unit, onError: (String) -> Unit): ListenerRegistration {
