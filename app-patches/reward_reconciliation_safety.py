@@ -85,7 +85,7 @@ new = """                    if (xpDelta != 0 || coinDelta != 0 || oldRating != 
                             "goals" to goals, "assists" to assists, "saves" to saves,
                             "tackles" to tackles, "keyPasses" to keyPasses
                         ))
-                        if (appliedXpDelta != 0 || appliedCoinDelta != 0 || oldRating != newRating) {
+                        if (appliedXpDelta != 0 || appliedCoinDelta != 0 || oldRating != newRating || remainingXp != 0 || remainingCoins != 0) {
                             tx.set(adjustmentRef, mapOf(
                                 "matchId" to matchId, "playerId" to player.id, "userUid" to player.userId,
                                 "xpDelta" to appliedXpDelta, "coinsDelta" to appliedCoinDelta,
@@ -94,7 +94,7 @@ new = """                    if (xpDelta != 0 || coinDelta != 0 || oldRating != 
                                 "adjustedByUid" to user.uid, "createdAt" to stamp
                             ))
                         }
-                        "ADJUSTED:" + appliedXpDelta + ":" + appliedCoinDelta + ":" + remainingCoins
+                        "ADJUSTED:" + appliedXpDelta + ":" + appliedCoinDelta + ":" + remainingXp + ":" + remainingCoins
                     } else "UNCHANGED"
 """
 if old in s:
