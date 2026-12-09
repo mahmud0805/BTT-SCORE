@@ -64,7 +64,9 @@ section='''        if (myTeams.isNotEmpty()) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         Text(membership["teamName"]?.toString() ?: "Team", style = MaterialTheme.typography.titleMedium)
-                        Text("Role: ${membership["role"]?.toString() ?: "PLAYER"} • ${membership["teamLocation"]?.toString().orEmpty()}")
+                        val role = membership["role"]?.toString() ?: "PLAYER"
+                        val teamLocation = membership["teamLocation"]?.toString().orEmpty()
+                        Text("Role: $role • $teamLocation")
                     }
                 }
             }
