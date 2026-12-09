@@ -1,4 +1,5 @@
 name: BTT SCORE APK Build
+# Rebuild after Android system navigation background fix
 
 on:
   push:
