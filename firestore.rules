@@ -408,6 +408,11 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow read, update, delete: if isLegacyAdmin() || isPlatformAdmin();
     }
+    match /potmAwards/{matchId} {
+      allow read: if signedIn();
+      allow create, update: if isLegacyAdmin() || isPlatformAdmin();
+      allow delete: if isLegacyAdmin() || isPlatformAdmin();
+    }
     match /votes/{voteId} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['matchId','playerId','voterUid','createdAt'])
