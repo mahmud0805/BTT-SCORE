@@ -97,7 +97,12 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/joinRequests/$(request.resource.data.requestId)).data.teamId == request.resource.data.teamId
           && getAfter(/databases/$(database)/documents/joinRequests/$(request.resource.data.requestId)).data.userUid == request.resource.data.userUid
           && getAfter(/databases/$(database)/documents/joinRequests/$(request.resource.data.requestId)).data.reviewedByUid == request.auth.uid);
-      allow update, delete: if isPlatformAdmin();
+      allow update: if isPlatformAdmin();
+      allow delete: if isPlatformAdmin()
+        || (resource.data.teamId is string
+          && resource.data.role == 'PLAYER'
+          && resource.data.status == 'Active'
+          && isTeamAdmin(resource.data.teamId));
     }
     match /joinRequests/{requestId} {
       allow create: if signedIn()
