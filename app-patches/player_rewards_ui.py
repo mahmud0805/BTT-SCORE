@@ -61,6 +61,7 @@ replace_once(
 replace_once(
     """                "Players" -> PlayerProfilesScreen(players, matches, matchEvents, Modifier.padding(padding))""",
     """                "Players" -> PlayerProfilesScreen(
+                    firebase = firebase,
                     players = players, matches = matches, events = matchEvents,
                     reward = playerReward, ratingHistory = playerRatingHistory, currentUid = currentUid,
                     onEnsureWallet = { id -> firebase.ensurePlayerRewardWallet(id) },
