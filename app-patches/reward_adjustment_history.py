@@ -17,7 +17,7 @@ if "fun listenRewardAdjustments(" not in r:
     ): ListenerRegistration {
         val base = db.collection("matchRewardAdjustments")
         val query = if (adminView) base.orderBy("createdAt", Query.Direction.DESCENDING)
-            else base.whereEqualTo("userUid", uid).orderBy("createdAt", Query.Direction.DESCENDING)
+            else base.whereEqualTo("userUid", uid)
         return query.addSnapshotListener { snapshot, error ->
             if (error != null) { onError(error.localizedMessage ?: "Reward adjustment history sync failed."); return@addSnapshotListener }
             val rows = snapshot?.documents.orEmpty().map { doc ->
@@ -36,7 +36,7 @@ if "fun listenRewardAdjustments(" not in r:
                     createdAtMillis = doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L
                 )
             }
-            onData(rows)
+            onData(rows.sortedByDescending { it.createdAtMillis })
         }
     }
 
