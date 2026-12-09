@@ -435,6 +435,33 @@ class FirebaseRepository {
             }
     }
 
+    fun listenMyPlayerMatchRatings(onData: (List<PlayerMatchRating>) -> Unit, onError: (String) -> Unit): ListenerRegistration {
+        val uid = auth.currentUser?.uid.orEmpty()
+        return db.collection("playerMatchRatings").whereEqualTo("userUid", uid)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) { onError(error.localizedMessage ?: "Rating history sync failed."); return@addSnapshotListener }
+                val rows = snapshot?.documents.orEmpty().mapNotNull { doc ->
+                    val playerId = doc.getLong("playerId") ?: doc.id.substringBefore("_").toLongOrNull() ?: return@mapNotNull null
+                    PlayerMatchRating(
+                        matchId = doc.getLong("matchId") ?: doc.id.substringAfter("_", "").toLongOrNull() ?: 0L,
+                        playerId = playerId,
+                        userUid = doc.getString("userUid").orEmpty(),
+                        originalRating = (doc.getLong("originalRating") ?: 0L).toInt(),
+                        displayRating = (doc.getLong("displayRating") ?: 0L).toInt(),
+                        boosterTier = doc.getString("boosterTier") ?: "NONE",
+                        boosterPercent = (doc.getLong("boosterPercent") ?: 0L).toInt(),
+                        goals = (doc.getLong("goals") ?: 0L).toInt(),
+                        assists = (doc.getLong("assists") ?: 0L).toInt(),
+                        saves = (doc.getLong("saves") ?: 0L).toInt(),
+                        tackles = (doc.getLong("tackles") ?: 0L).toInt(),
+                        keyPasses = (doc.getLong("keyPasses") ?: 0L).toInt(),
+                        createdAtMillis = doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L
+                    )
+                }.sortedByDescending { it.createdAtMillis }
+                onData(rows)
+            }
+    }
+
     fun distributeMatchRewards(
         matchId: Long, players: List<Player>, events: List<MatchEvent>,
         onDone: (String) -> Unit, onError: (String) -> Unit
