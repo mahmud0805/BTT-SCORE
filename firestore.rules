@@ -167,6 +167,86 @@ service cloud.firestore {
       allow create, update, delete: if isLegacyAdmin();
     }
 
+
+    // Player reward wallets: XP/rating are controlled by trusted admins.
+    // A linked player may only spend an existing coin balance on one active booster.
+    match /playerRewards/{playerId} {
+      allow read: if isLegacyAdmin() || isPlatformAdmin()
+        || (signedIn() && resource.data.userUid == request.auth.uid);
+      allow create: if signedIn()
+        && exists(/databases/$(database)/documents/players/$(playerId))
+        && get(/databases/$(database)/documents/players/$(playerId)).data.userId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'playerId','userUid','xp','coins','originalRating','boosterTier','boosterPercent','updatedAt'
+        ])
+        && request.resource.data.userUid == request.auth.uid
+        && request.resource.data.xp == 0
+        && request.resource.data.coins == 0
+        && request.resource.data.originalRating == 50
+        && request.resource.data.boosterTier == 'NONE'
+        && request.resource.data.boosterPercent == 0;
+      allow update: if (
+          (isLegacyAdmin() || isPlatformAdmin())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'xp','coins','originalRating','boosterTier','boosterPercent','updatedAt'
+          ])
+          && request.resource.data.xp is int
+          && request.resource.data.xp >= 0
+          && request.resource.data.coins is int
+          && request.resource.data.coins >= 0
+          && request.resource.data.originalRating is int
+          && request.resource.data.originalRating >= 0
+          && request.resource.data.originalRating <= 100
+        ) || (
+          signedIn()
+          && resource.data.userUid == request.auth.uid
+          && resource.data.boosterTier == 'NONE'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'coins','boosterTier','boosterPercent','updatedAt'
+          ])
+          && (
+            (request.resource.data.boosterTier == 'BRONZE'
+              && request.resource.data.boosterPercent == 2
+              && request.resource.data.coins == resource.data.coins - 100)
+            || (request.resource.data.boosterTier == 'SILVER'
+              && request.resource.data.boosterPercent == 5
+              && request.resource.data.coins == resource.data.coins - 250)
+            || (request.resource.data.boosterTier == 'GOLD'
+              && request.resource.data.boosterPercent == 8
+              && request.resource.data.coins == resource.data.coins - 450)
+            || (request.resource.data.boosterTier == 'DIAMOND'
+              && request.resource.data.boosterPercent == 10
+              && request.resource.data.coins == resource.data.coins - 700)
+          )
+        );
+      allow delete: if isLegacyAdmin() || isPlatformAdmin();
+    }
+
+    match /boosterPurchases/{purchaseId} {
+      allow read: if isLegacyAdmin() || isPlatformAdmin()
+        || (signedIn() && resource.data.userUid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'playerId','userUid','tier','cost','boostPercent','createdAt'
+        ])
+        && request.resource.data.userUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.playerId is int
+        && exists(/databases/$(database)/documents/playerRewards/$(string(request.resource.data.playerId)))
+        && get(/databases/$(database)/documents/playerRewards/$(string(request.resource.data.playerId))).data.userUid == request.auth.uid
+        && (
+          (request.resource.data.tier == 'BRONZE' && request.resource.data.cost == 100 && request.resource.data.boostPercent == 2)
+          || (request.resource.data.tier == 'SILVER' && request.resource.data.cost == 250 && request.resource.data.boostPercent == 5)
+          || (request.resource.data.tier == 'GOLD' && request.resource.data.cost == 450 && request.resource.data.boostPercent == 8)
+          || (request.resource.data.tier == 'DIAMOND' && request.resource.data.cost == 700 && request.resource.data.boostPercent == 10)
+        )
+        && getAfter(/databases/$(database)/documents/playerRewards/$(string(request.resource.data.playerId))).data.coins
+          == get(/databases/$(database)/documents/playerRewards/$(string(request.resource.data.playerId))).data.coins - request.resource.data.cost
+        && getAfter(/databases/$(database)/documents/playerRewards/$(string(request.resource.data.playerId))).data.boosterTier == request.resource.data.tier
+        && getAfter(/databases/$(database)/documents/playerRewards/$(string(request.resource.data.playerId))).data.boosterPercent == request.resource.data.boostPercent;
+      allow update, delete: if isLegacyAdmin() || isPlatformAdmin();
+    }
+
     match /reports/{reportId} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
