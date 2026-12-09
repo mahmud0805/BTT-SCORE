@@ -55,7 +55,7 @@ if "fun listenTournaments(" not in repo_text:
         val name = data["name"]?.toString()?.trim().orEmpty()
         val teams = data["teams"] as? List<*> ?: emptyList<Any>()
         val format = data["format"]?.toString().orEmpty()
-        if (ownerTeamId.isBlank() || name.length !in 3..60 || teams.size !in 2..16 || format !in listOf("LEAGUE", "KNOCKOUT")) {
+        if (ownerTeamId.isBlank() || name.length !in 3..60 || teams.size !in 2..16 || format !in listOf("LEAGUE", "KNOCKOUT", "GROUP_KNOCKOUT")) {
             onError("Tournament details are incomplete or invalid."); return
         }
         val payload = HashMap(data)
@@ -138,7 +138,7 @@ fun TournamentScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier
     val selectedTeams = activeTeams.filter { selectedTeamIds.contains(it.first) }
     val canCreate = cloudReady && !busy && name.trim().length >= 3 &&
         ownerTeamId in activeAdminIds && selectedTeams.size >= 2 &&
-        (format != "KNOCKOUT" || (selectedTeams.size and (selectedTeams.size - 1)) == 0)
+        (format == "LEAGUE" || (format == "KNOCKOUT" && (selectedTeams.size and (selectedTeams.size - 1)) == 0) || (format == "GROUP_KNOCKOUT" && selectedTeams.size >= 4 && selectedTeams.size % 4 == 0))
 
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("TOURNAMENTS", style = MaterialTheme.typography.headlineMedium)
@@ -161,6 +161,7 @@ fun TournamentScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = format == "LEAGUE", onClick = { format = "LEAGUE" }, label = { Text("League") })
                         FilterChip(selected = format == "KNOCKOUT", onClick = { format = "KNOCKOUT" }, label = { Text("Knockout") })
+                        FilterChip(selected = format == "GROUP_KNOCKOUT", onClick = { format = "GROUP_KNOCKOUT" }, label = { Text("Groups + Knockout") })
                     }
                     Text("Select participating active teams (2–16)")
                     activeTeams.forEach { (id, title) ->
@@ -172,10 +173,11 @@ fun TournamentScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier
                         }
                     }
                     if (format == "KNOCKOUT") Text("Knockout requires 2, 4, 8 or 16 teams.")
+                    if (format == "GROUP_KNOCKOUT") Text("Group stage requires 4, 8, 12 or 16 teams; teams are split into groups of four.")
                     Button(enabled = canCreate, onClick = {
                         busy = true
-                        val participantRows = selectedTeams.map { mapOf("teamId" to it.first, "teamName" to it.second) }
-                        val fixtures = if (format == "LEAGUE") makeLeagueFixtures(participantRows) else makeKnockoutFixtures(participantRows)
+                        val participantRows = if (format == "GROUP_KNOCKOUT") assignTournamentGroups(selectedTeams.map { mapOf("teamId" to it.first, "teamName" to it.second) }) else selectedTeams.map { mapOf("teamId" to it.first, "teamName" to it.second) }
+                        val fixtures = when (format) { "LEAGUE" -> makeLeagueFixtures(participantRows); "GROUP_KNOCKOUT" -> makeGroupStageFixtures(participantRows); else -> makeKnockoutFixtures(participantRows) }
                         val organizer = adminTeams.first { it["teamId"]?.toString() == ownerTeamId }
                         firebase.createTournament(mapOf(
                             "name" to name.trim(), "format" to format, "status" to "ACTIVE",
@@ -223,7 +225,7 @@ fun TournamentScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier
         val fixtureRows = tournament["fixtures"] as? List<*> ?: emptyList<Any>()
         val fixtures = fixtureRows.mapNotNull { it as? Map<String, Any> }
         val participants = (tournament["teams"] as? List<*>)?.mapNotNull { it as? Map<String, Any> } ?: emptyList()
-        val isLeague = tournament["format"]?.toString() == "LEAGUE"
+        val isLeague = tournament["format"]?.toString() == "LEAGUE" || tournament["format"]?.toString() == "GROUP_KNOCKOUT"
         val standings = buildStandings(participants, fixtures)
         AlertDialog(
             onDismissRequest = { selectedTournament = null },
@@ -235,7 +237,7 @@ fun TournamentScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier
                         standings.forEachIndexed { index, row ->
                             Text((index + 1).toString() + ". " + row.name + "  P" + row.played + "  GD " + row.gd + "  Pts " + row.points)
                         }
-                    } else Text("KNOCKOUT BRACKET", style = MaterialTheme.typography.titleSmall)
+                    } else Text(if (tournament["format"]?.toString() == "GROUP_KNOCKOUT") "GROUP STAGE TABLE" else "KNOCKOUT BRACKET", style = MaterialTheme.typography.titleSmall)
                     HorizontalDivider()
                     Text("FIXTURES", style = MaterialTheme.typography.titleSmall)
                     fixtures.forEach { fixture ->
@@ -313,6 +315,20 @@ private fun makeLeagueFixtures(teams: List<Map<String, Any>>): List<Map<String, 
         }
         val last = rotation.removeAt(rotation.lastIndex)
         rotation.add(1, last)
+    }
+    return fixtures
+}
+
+
+private fun assignTournamentGroups(teams: List<Map<String, Any>>): List<Map<String, Any>> =
+    teams.mapIndexed { index, team -> team + mapOf("group" to ("Group " + ('A' + (index / 4)))) }
+
+private fun makeGroupStageFixtures(teams: List<Map<String, Any>>): List<Map<String, Any>> {
+    val fixtures = mutableListOf<Map<String, Any>>()
+    teams.groupBy { it["group"]?.toString() ?: "Group A" }.toSortedMap().forEach { (group, members) ->
+        makeLeagueFixtures(members).forEach { fixture ->
+            fixtures.add(fixture + mapOf("fixtureId" to (group.replace(" ", "") + "_" + fixtures.size), "group" to group))
+        }
     }
     return fixtures
 }
