@@ -268,8 +268,17 @@ service cloud.firestore {
       allow create: if (isLegacyAdmin() || isPlatformAdmin())
         && request.resource.data.keys().hasOnly([
           'matchId','playerId','userUid','xpAwarded','coinsAwarded',
-          'goals','assists','saves','tackles','keyPasses','awardedByUid','awardedAt'
+          'goals','assists','saves','tackles','keyPasses','originalRating',
+          'displayRating','boosterTierUsed','boosterPercentUsed','awardedByUid','awardedAt'
         ])
+        && request.resource.data.originalRating is int
+        && request.resource.data.originalRating >= 0
+        && request.resource.data.originalRating <= 100
+        && request.resource.data.displayRating is int
+        && request.resource.data.displayRating >= request.resource.data.originalRating
+        && request.resource.data.displayRating <= 100
+        && request.resource.data.boosterTierUsed in ['NONE','BRONZE','SILVER','GOLD','DIAMOND']
+        && request.resource.data.boosterPercentUsed in [0,2,5,8,10]
         && request.resource.data.userUid is string
         && request.resource.data.matchId is int
         && request.resource.data.playerId is int
