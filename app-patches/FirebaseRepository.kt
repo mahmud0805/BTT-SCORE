@@ -265,7 +265,7 @@ class FirebaseRepository {
     fun checkPlatformAdmin(onResult: (Boolean) -> Unit) {
         val user = auth.currentUser
         if (user == null) { onResult(false); return }
-        user.getIdToken(false).addOnSuccessListener { token ->
+        user.getIdToken(true).addOnSuccessListener { token ->
             onResult(token.claims["platformAdmin"] == true)
         }.addOnFailureListener { onResult(false) }
     }
@@ -276,6 +276,50 @@ class FirebaseRepository {
                 if (error != null) { onError(error.localizedMessage ?: "Registration requests unavailable."); return@addSnapshotListener }
                 onData(snapshot?.documents.orEmpty().map { it.data.orEmpty() + mapOf("requestId" to it.id) })
             }
+    }
+    fun reviewTeamRegistration(requestId: String, approve: Boolean, onDone: () -> Unit, onError: (String) -> Unit) {
+        val reviewerUid = auth.currentUser?.uid
+        if (reviewerUid == null) { onError("Secure connection is not ready."); return }
+        val requestRef = db.collection("teamRegistrationRequests").document(requestId)
+        val newTeamRef = db.collection("teams").document()
+        db.runTransaction { tx ->
+            val request = tx.get(requestRef)
+            require(request.getString("status") == "Pending") { "This request has already been reviewed." }
+            if (approve) {
+                val teamName = request.getString("teamName").orEmpty()
+                val adminUid = request.getString("requestedByUid").orEmpty()
+                require(teamName.length in 3..60 && adminUid.isNotBlank()) { "Registration data is incomplete." }
+                val membershipRef = db.collection("teamMemberships").document(newTeamRef.id + "_" + adminUid)
+                tx.set(newTeamRef, mapOf(
+                    "teamName" to teamName,
+                    "teamNameLower" to request.getString("teamNameLower").orEmpty(),
+                    "location" to request.getString("location").orEmpty(),
+                    "status" to "Active",
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "createdByUid" to reviewerUid
+                ))
+                tx.set(membershipRef, mapOf(
+                    "teamId" to newTeamRef.id,
+                    "userUid" to adminUid,
+                    "role" to "ADMIN",
+                    "status" to "Active",
+                    "createdAt" to FieldValue.serverTimestamp()
+                ))
+                tx.update(requestRef, mapOf(
+                    "status" to "Approved",
+                    "reviewedByUid" to reviewerUid,
+                    "reviewedAt" to FieldValue.serverTimestamp(),
+                    "teamId" to newTeamRef.id
+                ))
+            } else {
+                tx.update(requestRef, mapOf(
+                    "status" to "Rejected",
+                    "reviewedByUid" to reviewerUid,
+                    "reviewedAt" to FieldValue.serverTimestamp()
+                ))
+            }
+        }.addOnSuccessListener { onDone() }
+            .addOnFailureListener { e -> onError(e.localizedMessage ?: "Could not review team registration.") }
     }
     fun submitReport(category: String, message: String, onDone: () -> Unit, onError: (String) -> Unit) {
         val uid = auth.currentUser?.uid
