@@ -257,6 +257,49 @@ service cloud.firestore {
       allow update, delete: if isLegacyAdmin() || isPlatformAdmin();
     }
 
+    // Match rating history is written only by trusted admins during reward settlement.
+    match /playerMatchRatings/{ratingId} {
+      allow read: if isLegacyAdmin() || isPlatformAdmin()
+        || (signedIn() && resource.data.userUid == request.auth.uid);
+      allow create: if (isLegacyAdmin() || isPlatformAdmin())
+        && request.resource.data.keys().hasOnly([
+          'matchId','playerId','userUid','originalRating','appliedBoosterTier',
+          'appliedBoosterPercent','displayRating','goals','assists','saves',
+          'tackles','keyPasses','createdAt'
+        ])
+        && request.resource.data.matchId is int
+        && request.resource.data.playerId is int
+        && request.resource.data.userUid is string
+        && request.resource.data.originalRating is int
+        && request.resource.data.originalRating >= 0
+        && request.resource.data.originalRating <= 100
+        && request.resource.data.appliedBoosterPercent is int
+        && request.resource.data.appliedBoosterPercent >= 0
+        && request.resource.data.appliedBoosterPercent <= 10
+        && request.resource.data.displayRating is int
+        && request.resource.data.displayRating >= request.resource.data.originalRating
+        && request.resource.data.displayRating <= 100
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if isLegacyAdmin() || isPlatformAdmin();
+    }
+
+    match /matchBoosterUses/{useId} {
+      allow read: if isLegacyAdmin() || isPlatformAdmin()
+        || (signedIn() && resource.data.userUid == request.auth.uid);
+      allow create: if (isLegacyAdmin() || isPlatformAdmin())
+        && request.resource.data.keys().hasOnly([
+          'matchId','playerId','userUid','tier','boostPercent','displayRating','usedAt'
+        ])
+        && request.resource.data.matchId is int
+        && request.resource.data.playerId is int
+        && request.resource.data.userUid is string
+        && request.resource.data.tier in ['BRONZE','SILVER','GOLD','DIAMOND']
+        && request.resource.data.boostPercent in [2,5,8,10]
+        && request.resource.data.displayRating is int
+        && request.resource.data.usedAt == request.time;
+      allow update, delete: if isLegacyAdmin() || isPlatformAdmin();
+    }
+
     match /boosterPurchases/{purchaseId} {
       allow read: if isLegacyAdmin() || isPlatformAdmin()
         || (signedIn() && resource.data.userUid == request.auth.uid);
