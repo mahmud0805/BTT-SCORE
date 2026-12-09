@@ -43,13 +43,13 @@ class FirebaseRepository {
                     Thread {
                         var connection: java.net.HttpURLConnection? = null
                         try {
-                            val url = java.net.URL("https://REPLACE_SUPABASE_PROJECT.supabase.co/functions/v1/upload-profile-image")
+                            val url = java.net.URL("${BuildConfig.SUPABASE_URL}/functions/v1/upload-profile-image")
                             connection = (url.openConnection() as java.net.HttpURLConnection).apply {
                                 requestMethod = "POST"
                                 connectTimeout = 20000
                                 readTimeout = 30000
                                 doOutput = true
-                                setRequestProperty("Content-Type", mimeType!!)
+                                setRequestProperty("Content-Type", mimeType!!)\n                                setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
                                 setRequestProperty("x-firebase-token", tokenResult.token.orEmpty())
                                 setFixedLengthStreamingMode(bytes.size)
                             }
