@@ -19,7 +19,16 @@ service cloud.firestore {
     // Platform team directory. Team registration is reviewed before a team is active.
     match /teams/{teamId} {
       allow read: if resource.data.status == 'Active' || isPlatformAdmin() || isTeamAdmin(teamId);
-      allow create, update, delete: if isPlatformAdmin();
+      allow create, delete: if isPlatformAdmin();
+      allow update: if isPlatformAdmin()
+        || (isTeamAdmin(teamId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['logoUrl','coverPhotoUrl','updatedAt'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['logoUrl'])
+            || (request.resource.data.logoUrl is string && request.resource.data.logoUrl.size() <= 2048))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['coverPhotoUrl'])
+            || (request.resource.data.coverPhotoUrl is string && request.resource.data.coverPhotoUrl.size() <= 2048))
+          && request.resource.data.updatedAt == request.time);
       match /players/{playerId} {
         allow read: if resource.data.visibility != 'PRIVATE' || canManageTeam(teamId)
           || (signedIn() && resource.data.userUid == request.auth.uid);
