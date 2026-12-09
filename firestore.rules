@@ -185,7 +185,7 @@ service cloud.firestore {
           && request.resource.data.name is string
           && request.resource.data.name.size() >= 3
           && request.resource.data.name.size() <= 60
-          && request.resource.data.format in ['LEAGUE','KNOCKOUT']
+          && request.resource.data.format in ['LEAGUE','KNOCKOUT','GROUP_KNOCKOUT']
           && request.resource.data.status == 'ACTIVE'
           && request.resource.data.teams is list
           && request.resource.data.teams.size() >= 2
