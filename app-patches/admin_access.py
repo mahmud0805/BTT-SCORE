@@ -52,7 +52,7 @@ private fun AdminAccessScreen(
                 if (!isAdmin) {
                     OutlinedTextField(
                         value = adminId, onValueChange = { adminId = it },
-                        modifier = Modifier.fillMaxWidth(), label = { Text("Admin ID") },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Admin Email / ID") },
                         singleLine = true, enabled = !busy
                     )
                     OutlinedTextField(
@@ -100,7 +100,7 @@ private fun AdminAccessScreen(
                 if (message.isNotBlank()) Text(message, color = Color(0xFFB7C8D9), fontSize = 12.sp)
             }
         }
-        Text("Admin sign-in is verified using the Firebase custom claim (admin=true). A matching ID and password alone are not sufficient.", color = Color(0xFF8299B0), fontSize = 11.sp, lineHeight = 16.sp)
+        Text("Use an authorized admin email (or the legacy Admin ID). Firebase custom claim (admin=true) is always required; ordinary player accounts cannot access admin tools.", color = Color(0xFF8299B0), fontSize = 11.sp, lineHeight = 16.sp)
     }
 }
 
