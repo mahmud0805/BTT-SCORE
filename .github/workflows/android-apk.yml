@@ -43,6 +43,9 @@ jobs:
           echo "Project directory: $PROJECT_DIR"
 
       - name: Configure Firebase SDK
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           cp google-services.json "$PROJECT_DIR/app/google-services.json"
           python3 app-patches/integrate_firebase.py "$PROJECT_DIR"
@@ -92,6 +95,20 @@ jobs:
           '''
           if "firebase-bom" not in app_text:
               app_text = app_text.replace("\ndependencies {", "\ndependencies {\n" + firebase_dependencies)
+
+          if "SUPABASE_URL" not in app_text:
+              app_text = app_text.replace(
+                  "defaultConfig {",
+                  "defaultConfig {\n" +
+                  '        buildConfigField("String", "SUPABASE_URL", "\\"${System.getenv("SUPABASE_URL") ?: ""}\\"")\n' +
+                  '        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\\"${System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""}\\"")',
+                  1
+              )
+          if "buildConfig = true" not in app_text:
+              if "buildFeatures {" in app_text:
+                  app_text = app_text.replace("buildFeatures {", "buildFeatures {\n        buildConfig = true", 1)
+              else:
+                  app_text = app_text.replace("android {", "android {\n    buildFeatures { buildConfig = true }", 1)
           app.write_text(app_text)
           print("Firebase config, Google Services plugin, Auth and Firestore dependencies configured.")
           PY
