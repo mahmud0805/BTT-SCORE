@@ -30,14 +30,11 @@ jobs:
       - name: Extract project
         run: |
           unzip -o BTT_SCORE_Cloud_Build_Ready.zip -d project
-
           SETTINGS_FILE=$(find project -name settings.gradle.kts -print -quit)
-
           if [ -z "$SETTINGS_FILE" ]; then
             echo "ERROR: Gradle project not found!"
             exit 1
           fi
-
           PROJECT_DIR=$(dirname "$SETTINGS_FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project directory: $PROJECT_DIR"
@@ -94,59 +91,38 @@ jobs:
           python3 app-patches/match_reminders.py "$PROJECT_DIR"
           python3 app-patches/in_app_notifications.py "$PROJECT_DIR"
           python3 app-patches/multi_team_memberships.py "$PROJECT_DIR"
-          echo "Admin access, player profiles, rewards wallet, match reward distribution, cloud events, and starting XI, live match clock, and substitution tracking patches applied."
+          python3 app-patches/match_format_customization.py "$PROJECT_DIR"
+          echo "BTT SCORE feature patches applied."
 
           PROJECT_DIR="$PROJECT_DIR" python3 - <<'PY'
-          import os
+          import os, json, re
           from pathlib import Path
-
           root = Path(os.environ["PROJECT_DIR"]) / "build.gradle.kts"
           app = Path(os.environ["PROJECT_DIR"]) / "app" / "build.gradle.kts"
-
           root_text = root.read_text()
           plugin_line = '    id("com.google.gms.google-services") version "4.4.2" apply false'
           if "com.google.gms.google-services" not in root_text:
               marker = '    id("org.jetbrains.kotlin.plugin.compose") version "2.1.0" apply false'
-              if marker not in root_text:
-                  raise SystemExit("Could not locate root plugins block")
+              if marker not in root_text: raise SystemExit("Could not locate root plugins block")
               root.write_text(root_text.replace(marker, marker + "\n" + plugin_line))
-
           app_text = app.read_text()
-          app_plugin = '    id("com.google.gms.google-services")'
-          if "com.google.gms.google-services" not in app_text:
-              app_text = app_text.replace(
-                  '    id("org.jetbrains.kotlin.plugin.compose")',
-                  '    id("org.jetbrains.kotlin.plugin.compose")\n' + app_plugin
-              )
-
-          firebase_dependencies = '''
+          if 'id("com.google.gms.google-services")' not in app_text:
+              app_text = app_text.replace('    id("org.jetbrains.kotlin.plugin.compose")', '    id("org.jetbrains.kotlin.plugin.compose")\n    id("com.google.gms.google-services")')
+          deps = '''
               implementation(platform("com.google.firebase:firebase-bom:33.9.0"))
               implementation("com.google.firebase:firebase-auth")
               implementation("com.google.firebase:firebase-firestore")
               implementation("io.coil-kt:coil-compose:2.7.0")
           '''
-          if "firebase-bom" not in app_text:
-              app_text = app_text.replace("\ndependencies {", "\ndependencies {\n" + firebase_dependencies)
-
-          import json
-          supabase_fields = []
-          for key in ("SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY"):
-              supabase_fields.append(f'        buildConfigField("String", "{key}", {json.dumps(json.dumps(os.getenv(key, "")))})')
-          if "SUPABASE_URL" not in app_text:
-              app_text = app_text.replace("defaultConfig {", "defaultConfig {\n" + "\n".join(supabase_fields), 1)
+          if "firebase-bom" not in app_text: app_text = app_text.replace("\ndependencies {", "\ndependencies {\n" + deps)
+          fields = [f'        buildConfigField("String", "{k}", {json.dumps(json.dumps(os.getenv(k, "")))})' for k in ("SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY")]
+          if "SUPABASE_URL" not in app_text: app_text = app_text.replace("defaultConfig {", "defaultConfig {\n" + "\n".join(fields), 1)
           if "buildConfig = true" not in app_text:
-              import re
               if "buildFeatures {" in app_text:
-                  app_text = re.sub(
-                      r"buildFeatures\s*\{([^}]*)\}",
-                      lambda match: "buildFeatures {\n        buildConfig = true\n" + match.group(1).strip() + "\n    }",
-                      app_text,
-                      count=1
-                  )
-              else:
-                  app_text = app_text.replace("android {", "android {\n    buildFeatures {\n        buildConfig = true\n    }", 1)
+                  app_text = re.sub(r"buildFeatures\s*\{([^}]*)\}", lambda m: "buildFeatures {\n        buildConfig = true\n" + m.group(1).strip() + "\n    }", app_text, count=1)
+              else: app_text = app_text.replace("android {", "android {\n    buildFeatures {\n        buildConfig = true\n    }", 1)
           app.write_text(app_text)
-          print("Firebase config, Google Services plugin, Auth and Firestore dependencies configured.")
+          print("Firebase SDK configuration complete.")
           PY
 
       - name: Upload source for implementation audit
@@ -178,19 +154,12 @@ jobs:
 
       - name: Build APK
         run: |
-          gradle --no-daemon \
-            -I /tmp/btt-jvm-fix.gradle \
-            -p "$PROJECT_DIR" \
-            assembleDebug \
-            --stacktrace
+          gradle --no-daemon -I /tmp/btt-jvm-fix.gradle -p "$PROJECT_DIR" assembleDebug --stacktrace
 
       - name: Verify APK
         run: |
           APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -print -quit)
-          if [ -z "$APK" ]; then
-            echo "ERROR: APK was not generated!"
-            exit 1
-          fi
+          if [ -z "$APK" ]; then echo "ERROR: APK was not generated!"; exit 1; fi
           echo "APK successfully generated: $APK"
 
       - name: Upload APK
