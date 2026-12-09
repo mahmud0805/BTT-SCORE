@@ -80,10 +80,36 @@ fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: M
             items(teams, key = { it["teamId"].toString() }) { team ->
                 val name = team["teamName"]?.toString() ?: team["name"]?.toString() ?: "Team"
                 Card(onClick = { selectedTeam = team }, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(name, style = MaterialTheme.typography.titleMedium)
-                        team["location"]?.toString()?.takeIf { it.isNotBlank() }?.let { Text(it) }
-                        Text(if (selectedTeam?.get("teamId") == team["teamId"]) "Selected" else "Tap to request joining")
+                    Column(Modifier.fillMaxWidth()) {
+                        val coverUrl = team["coverPhotoUrl"]?.toString().orEmpty()
+                        val logoUrl = team["logoUrl"]?.toString().orEmpty()
+                        if (coverUrl.isNotBlank()) {
+                            AsyncImage(
+                                model = coverUrl,
+                                contentDescription = "$name cover photo",
+                                modifier = Modifier.fillMaxWidth().height(112.dp),
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            if (logoUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = logoUrl,
+                                    contentDescription = "$name logo",
+                                    modifier = Modifier.size(56.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(name, style = MaterialTheme.typography.titleMedium)
+                                team["location"]?.toString()?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                Text(if (selectedTeam?.get("teamId") == team["teamId"]) "Selected • Request to join below" else "Tap to view join option", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
                 }
             }
