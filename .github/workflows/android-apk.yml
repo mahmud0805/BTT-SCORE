@@ -104,10 +104,16 @@ jobs:
           if "SUPABASE_URL" not in app_text:
               app_text = app_text.replace("defaultConfig {", "defaultConfig {\n" + "\n".join(supabase_fields), 1)
           if "buildConfig = true" not in app_text:
+              import re
               if "buildFeatures {" in app_text:
-                  app_text = app_text.replace("buildFeatures {", "buildFeatures {\n        buildConfig = true", 1)
+                  app_text = re.sub(
+                      r"buildFeatures\s*\{([^}]*)\}",
+                      lambda match: "buildFeatures {\n        buildConfig = true\n" + match.group(1).strip() + "\n    }",
+                      app_text,
+                      count=1
+                  )
               else:
-                  app_text = app_text.replace("android {", "android {\n    buildFeatures { buildConfig = true }", 1)
+                  app_text = app_text.replace("android {", "android {\n    buildFeatures {\n        buildConfig = true\n    }", 1)
           app.write_text(app_text)
           print("Firebase config, Google Services plugin, Auth and Firestore dependencies configured.")
           PY
