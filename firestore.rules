@@ -208,7 +208,7 @@ service cloud.firestore {
         && request.resource.data.playerId == get(/databases/$(database)/documents/players/$(playerId)).data.id
         && request.resource.data.xp is int && request.resource.data.xp >= 0
         && request.resource.data.coins is int && request.resource.data.coins >= 0
-        && request.resource.data.originalRating == 50
+        && request.resource.data.originalRating == 60
         && request.resource.data.boosterTier == 'NONE'
         && request.resource.data.boosterPercent == 0
         && request.resource.data.updatedAt == request.time
@@ -221,7 +221,7 @@ service cloud.firestore {
         && request.resource.data.userUid == request.auth.uid
         && request.resource.data.xp == 0
         && request.resource.data.coins == 0
-        && request.resource.data.originalRating == 50
+        && request.resource.data.originalRating == 60
         && request.resource.data.boosterTier == 'NONE'
         && request.resource.data.boosterPercent == 0
         && request.resource.data.updatedAt == request.time);
