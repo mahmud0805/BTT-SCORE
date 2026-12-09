@@ -4,6 +4,15 @@ root = Path(sys.argv[1])
 p = root / "app/src/main/java/com/bttscore/app/MainActivity.kt"
 s = p.read_text(encoding="utf-8")
 s = s.replace('listOf("Home", "Notifications", "Account", "Team Hub",', 'listOf("Home", "Notifications", "Account", "Football News", "Team Hub",', 1)
+s = s.replace('''    LaunchedEffect(matches) {
+        MatchReminderScheduler.sync(context, matches)
+    }''','''    LaunchedEffect(matches) {
+        MatchReminderScheduler.sync(context, matches)
+    }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == "Notifications") notifications = loadBttNotifications(context)
+    }''',1)
+
 s = s.replace('''                "Account" -> PlayerAccountScreen(firebase, context, Modifier.padding(padding))
                 "Matches"''','''                "Account" -> PlayerAccountScreen(firebase, context, Modifier.padding(padding))
                 "Football News" -> FootballNewsScreen(Modifier.padding(padding))
