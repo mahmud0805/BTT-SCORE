@@ -435,6 +435,96 @@ class FirebaseRepository {
             }
     }
 
+    fun distributeMatchRewards(
+        matchId: Long, players: List<Player>, events: List<MatchEvent>,
+        onDone: (String) -> Unit, onError: (String) -> Unit
+    ) {
+        val user = auth.currentUser
+        if (user == null) { onError("Admin session is not active."); return }
+        user.getIdToken(true).addOnSuccessListener { token ->
+            if (token.claims["admin"] != true && token.claims["platformAdmin"] != true) {
+                onError("Only an authorized admin can distribute match rewards.")
+                return@addOnSuccessListener
+            }
+            val matchEvents = events.filter { it.matchId == matchId }
+            val eligible = players.filter { p ->
+                p.accountType == "REGISTERED" && p.userId.isNotBlank()
+                    && matchEvents.any { it.playerName.equals(p.name, true) }
+            }
+            if (eligible.isEmpty()) {
+                onError("No registered players with recorded events were found for this match.")
+                return@addOnSuccessListener
+            }
+            val matchRef = db.collection("matches").document(matchId.toString())
+            var index = 0
+            var awarded = 0
+            var skipped = 0
+            var totalXp = 0
+            var totalCoins = 0
+            fun nextPlayer() {
+                if (index >= eligible.size) {
+                    onDone("Rewards distributed: $awarded players • $totalXp XP • $totalCoins Coins • $skipped already claimed.")
+                    return
+                }
+                val player = eligible[index++]
+                val rows = matchEvents.filter { it.playerName.equals(player.name, true) }
+                val goals = rows.count { it.eventType.equals("Goal", true) }
+                val assists = rows.count { it.eventType.equals("Assist", true) }
+                val saves = rows.count { it.eventType.equals("Save", true) || it.eventType.equals("Super Save", true) }
+                val tackles = rows.count { it.eventType.equals("Tackle", true) }
+                val keyPasses = rows.count { it.eventType.equals("Key Pass", true) }
+                val xp = 20 + goals * 15 + assists * 10 + saves * 5 + tackles * 4 + keyPasses * 4
+                val coins = 10 + goals * 10 + assists * 7 + saves * 3 + tackles * 2 + keyPasses * 2
+                val walletRef = db.collection("playerRewards").document(player.id.toString())
+                val claimRef = db.collection("rewardMatchClaims").document("${matchId}_${player.id}")
+                db.runTransaction { tx ->
+                    val match = tx.get(matchRef)
+                    require(match.getString("status").equals("Completed", true)) {
+                        "Match must be completed before rewards can be distributed."
+                    }
+                    val claim = tx.get(claimRef)
+                    if (claim.exists()) return@runTransaction "ALREADY"
+                    val wallet = tx.get(walletRef)
+                    if (wallet.exists()) {
+                        require(wallet.getString("userUid") == player.userId) {
+                            "Player wallet ownership mismatch for ${player.name}."
+                        }
+                        tx.update(walletRef, mapOf(
+                            "xp" to (wallet.getLong("xp") ?: 0L) + xp,
+                            "coins" to (wallet.getLong("coins") ?: 0L) + coins,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        ))
+                    } else {
+                        tx.set(walletRef, mapOf(
+                            "playerId" to player.id, "userUid" to player.userId,
+                            "xp" to xp, "coins" to coins, "originalRating" to 50,
+                            "boosterTier" to "NONE", "boosterPercent" to 0,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        ))
+                    }
+                    tx.set(claimRef, mapOf(
+                        "matchId" to matchId, "playerId" to player.id, "userUid" to player.userId,
+                        "xpAwarded" to xp, "coinsAwarded" to coins,
+                        "goals" to goals, "assists" to assists, "saves" to saves,
+                        "tackles" to tackles, "keyPasses" to keyPasses,
+                        "awardedByUid" to user.uid, "awardedAt" to FieldValue.serverTimestamp()
+                    ))
+                    "AWARDED"
+                }.addOnSuccessListener { result ->
+                    if (result == "AWARDED") {
+                        awarded++; totalXp += xp; totalCoins += coins
+                    } else skipped++
+                    nextPlayer()
+                }.addOnFailureListener { error ->
+                    onError(error.localizedMessage ?: "Could not distribute rewards for ${player.name}. Earlier successful awards are protected against duplication; retry safely.")
+                }
+            }
+            nextPlayer()
+        }.addOnFailureListener { error ->
+            onError(error.localizedMessage ?: "Could not verify admin permission.")
+        }
+    }
+
     fun buyPlayerBooster(playerId: Long, tier: String, onDone: () -> Unit, onError: (String) -> Unit) {
         val uid = auth.currentUser?.uid
         if (uid == null) { onError("Sign in to your player account first."); return }
