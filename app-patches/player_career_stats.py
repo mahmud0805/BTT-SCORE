@@ -10,7 +10,7 @@ new='''            val eventMatchIds = rows.map { it.matchId }.toSet()
 '''
 if old not in s: raise SystemExit("player list appearance anchor missing")
 s=s.replace(old,new,1)
-s=s.replace('''Text("\${matchesPlayed} match events • \${goals} goals • \${assists} assists", color = blue, style = MaterialTheme.typography.bodySmall)''','''Text("\${matchesPlayed} appearances • \${goals} goals • \${assists} assists", color = blue, style = MaterialTheme.typography.bodySmall)''',1)
+s=s.replace('''Text("${matchesPlayed} match events • ${goals} goals • ${assists} assists", color = blue, style = MaterialTheme.typography.bodySmall)''','''Text("${matchesPlayed} appearances • ${goals} goals • ${assists} assists", color = blue, style = MaterialTheme.typography.bodySmall)''',1)
 old='''            val matchIds = rows.map { it.matchId }.distinct()
             val appearances = matchIds.size
             val goals = rows.count { it.eventType.equals("Goal", true) }
@@ -87,8 +87,8 @@ old='''                        if (rows.isEmpty()) Text("No match events recorde
                         rows.groupBy { it.matchId }.toSortedMap().forEach { (matchId, matchRows) ->
                             val match = matches.firstOrNull { it.id == matchId }
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("vs \${match?.opponent ?: "Match #$matchId"} • \${match?.date ?: ""}", color = white)
-                                Text(matchRows.joinToString("  •  ") { "\${it.eventType} \${it.minute}".trim() }, color = Color(0xFF9FB4C9), style = MaterialTheme.typography.bodySmall)
+                                Text("vs ${match?.opponent ?: "Match #$matchId"} • ${match?.date ?: ""}", color = white)
+                                Text(matchRows.joinToString("  •  ") { "${it.eventType} ${it.minute}".trim() }, color = Color(0xFF9FB4C9), style = MaterialTheme.typography.bodySmall)
                             }
                             HorizontalDivider(color = Color(0xFF263548))
                         }
@@ -99,8 +99,8 @@ new='''                        val careerMatchIds = matchIds.sortedDescending()
                             val match = matches.firstOrNull { it.id == matchId }
                             val matchRows = rows.filter { it.matchId == matchId }
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("vs \${match?.opponent ?: "Match #$matchId"} • \${match?.date ?: ""}", color = white)
-                                Text(if (matchRows.isEmpty()) "Appearance recorded • No individual events" else matchRows.joinToString("  •  ") { "\${it.eventType} \${it.minute}".trim() }, color = Color(0xFF9FB4C9), style = MaterialTheme.typography.bodySmall)
+                                Text("vs ${match?.opponent ?: "Match #$matchId"} • ${match?.date ?: ""}", color = white)
+                                Text(if (matchRows.isEmpty()) "Appearance recorded • No individual events" else matchRows.joinToString("  •  ") { "${it.eventType} ${it.minute}".trim() }, color = Color(0xFF9FB4C9), style = MaterialTheme.typography.bodySmall)
                             }
                             HorizontalDivider(color = Color(0xFF263548))
                         }
