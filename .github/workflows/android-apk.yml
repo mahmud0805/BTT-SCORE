@@ -66,6 +66,7 @@ jobs:
           python3 app-patches/live_match_control.py "$PROJECT_DIR"
           python3 app-patches/match_event_edit.py "$PROJECT_DIR"
           python3 app-patches/post_match_reward_reconciliation.py "$PROJECT_DIR"
+          python3 app-patches/reward_reconciliation_safety.py "$PROJECT_DIR"
           python3 app-patches/tournament_management.py "$PROJECT_DIR"
           python3 app-patches/tournament_group_stage.py "$PROJECT_DIR"
           python3 app-patches/tournament_progression.py "$PROJECT_DIR"
