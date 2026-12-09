@@ -95,6 +95,7 @@ jobs:
           python3 app-patches/match_format_customization.py "$PROJECT_DIR"
           python3 app-patches/fix_match_format_callbacks.py "$PROJECT_DIR"
           python3 app-patches/admin_push_composer.py "$PROJECT_DIR"
+          python3 app-patches/player_account_screen.py "$PROJECT_DIR"
           echo "BTT SCORE feature patches applied."
 
           PROJECT_DIR="$PROJECT_DIR" python3 - <<'PY'
