@@ -11,6 +11,72 @@ class FirebaseRepository {
     private val auth = FirebaseAuth.getInstance()
     private val db = FirebaseFirestore.getInstance()
 
+    fun currentUserId(): String = auth.currentUser?.uid.orEmpty()
+
+    fun listenUserProfile(uid: String, onData: (Map<String, Any>) -> Unit, onError: (String) -> Unit): ListenerRegistration {
+        return db.collection("userProfiles").document(uid).addSnapshotListener { snapshot, error ->
+            if (error != null) { onError(error.localizedMessage ?: "Profile unavailable."); return@addSnapshotListener }
+            onData(snapshot?.data.orEmpty())
+        }
+    }
+
+    fun uploadProfileImage(
+        context: android.content.Context,
+        imageUri: android.net.Uri,
+        onDone: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val user = auth.currentUser
+        if (user == null) { onError("Please sign in before uploading a photo."); return }
+        val mimeType = context.contentResolver.getType(imageUri)?.lowercase()
+        if (mimeType !in listOf("image/jpeg", "image/png", "image/webp")) {
+            onError("Choose a JPEG, PNG, or WebP image."); return
+        }
+        Thread {
+            try {
+                val bytes = context.contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("Could not read the selected image.")
+                if (bytes.isEmpty() || bytes.size > 5 * 1024 * 1024) {
+                    throw IllegalArgumentException("Image must be smaller than 5 MB.")
+                }
+                user.getIdToken(false).addOnSuccessListener { tokenResult ->
+                    Thread {
+                        var connection: java.net.HttpURLConnection? = null
+                        try {
+                            val url = java.net.URL("https://REPLACE_SUPABASE_PROJECT.supabase.co/functions/v1/upload-profile-image")
+                            connection = (url.openConnection() as java.net.HttpURLConnection).apply {
+                                requestMethod = "POST"
+                                connectTimeout = 20000
+                                readTimeout = 30000
+                                doOutput = true
+                                setRequestProperty("Content-Type", mimeType!!)
+                                setRequestProperty("x-firebase-token", tokenResult.token.orEmpty())
+                                setFixedLengthStreamingMode(bytes.size)
+                            }
+                            connection.outputStream.use { it.write(bytes) }
+                            val code = connection.responseCode
+                            val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                            if (code !in 200..299) throw IllegalStateException(
+                                org.json.JSONObject(body).optString("error", "Image upload failed ($code).")
+                            )
+                            val photoUrl = org.json.JSONObject(body).getString("url")
+                            db.collection("userProfiles").document(user.uid).set(
+                                mapOf("photoUrl" to photoUrl, "updatedAt" to FieldValue.serverTimestamp()),
+                                com.google.firebase.firestore.SetOptions.merge()
+                            ).addOnSuccessListener { onDone(photoUrl) }
+                                .addOnFailureListener { e -> onError(e.localizedMessage ?: "Photo uploaded but profile could not be updated.") }
+                        } catch (e: Exception) {
+                            onError(e.localizedMessage ?: "Image upload failed.")
+                        } finally { connection?.disconnect() }
+                    }.start()
+                }.addOnFailureListener { e -> onError(e.localizedMessage ?: "Could not verify your sign-in.") }
+            } catch (e: Exception) {
+                onError(e.localizedMessage ?: "Could not read the selected image.")
+            }
+        }.start()
+    }
+
     fun signInAnonymously(onReady: (String) -> Unit, onError: (String) -> Unit) {
         val current = auth.currentUser
         if (current != null) { onReady(current.uid); return }
