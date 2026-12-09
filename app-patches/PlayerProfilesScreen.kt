@@ -61,15 +61,27 @@ fun PlayerProfilesScreen(
     var selectedId by remember { mutableStateOf<Long?>(null) }
     val context = LocalContext.current
     var photoUrl by remember { mutableStateOf("") }
+    var coverPhotoUrl by remember { mutableStateOf("") }
     var photoStatus by remember { mutableStateOf("") }
     var uploadingPhoto by remember { mutableStateOf(false) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             uploadingPhoto = true
-            photoStatus = "Uploading photo…"
+            photoStatus = "Uploading profile photo…"
             firebase.uploadProfileImage(context, uri,
                 onDone = { url -> photoUrl = url; uploadingPhoto = false; photoStatus = "Profile photo updated." },
                 onError = { error -> uploadingPhoto = false; photoStatus = error }
+            )
+        }
+    }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            uploadingPhoto = true
+            photoStatus = "Uploading profile cover…"
+            firebase.uploadProfileImage(context, uri,
+                onDone = { url -> coverPhotoUrl = url; uploadingPhoto = false; photoStatus = "Profile cover updated." },
+                onError = { error -> uploadingPhoto = false; photoStatus = error },
+                imageKind = "cover"
             )
         }
     }
@@ -80,7 +92,10 @@ fun PlayerProfilesScreen(
             photoUrl = ""
             onDispose { }
         } else {
-            val listener = firebase.listenUserProfile(uid, { profile -> photoUrl = profile["photoUrl"]?.toString().orEmpty() }, { photoStatus = it })
+            val listener = firebase.listenUserProfile(uid, { profile ->
+                photoUrl = profile["photoUrl"]?.toString().orEmpty()
+                coverPhotoUrl = profile["coverPhotoUrl"]?.toString().orEmpty()
+            }, { photoStatus = it })
             onDispose { listener.remove() }
         }
     }
@@ -139,6 +154,10 @@ fun PlayerProfilesScreen(
                 Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("PLAYER CAREER CARD", color = blue, style = MaterialTheme.typography.labelLarge)
+                        if (coverPhotoUrl.isNotBlank()) {
+                            AsyncImage(model = coverPhotoUrl, contentDescription = "Player profile cover photo",
+                                modifier = Modifier.fillMaxWidth().height(132.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        }
                         if (photoUrl.isNotBlank()) {
                             AsyncImage(model = photoUrl, contentDescription = "Player profile photo",
                                 modifier = Modifier.size(104.dp).background(panel, RoundedCornerShape(52.dp)))
@@ -146,7 +165,10 @@ fun PlayerProfilesScreen(
                         Text(player.name, color = white, style = MaterialTheme.typography.headlineSmall)
                         if (player.accountType == "REGISTERED" && player.userId == currentUid && currentUid.isNotBlank()) {
                             OutlinedButton(enabled = !uploadingPhoto, onClick = { photoPicker.launch("image/*") }) {
-                                Text(if (uploadingPhoto) "UPLOADING PHOTO…" else "CHANGE PROFILE PHOTO")
+                                Text(if (uploadingPhoto) "UPLOADING…" else "CHANGE PROFILE PHOTO")
+                            }
+                            OutlinedButton(enabled = !uploadingPhoto, onClick = { coverPicker.launch("image/*") }) {
+                                Text(if (uploadingPhoto) "UPLOADING…" else "CHANGE PROFILE COVER")
                             }
                             if (photoStatus.isNotBlank()) Text(photoStatus, color = blue, style = MaterialTheme.typography.bodySmall)
                         }
