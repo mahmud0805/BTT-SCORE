@@ -22,11 +22,23 @@ for line in imports:
         anchor = "import androidx.compose.foundation.Image"
         s = s.replace(anchor, anchor + "\n" + line, 1)
 
+# Wire the Home header shortcut to the real Team Hub destination.
+s = s.replace(
+    'HomeScreen(Modifier.padding(padding), players.size, matches.size)',
+    'HomeScreen(Modifier.padding(padding), players.size, matches.size) { selectedTab = "Team Hub" }',
+    1
+)
+
 start = s.index("@Composable\nprivate fun HomeScreen(")
 end = s.index("// Set these URLs later", start)
 
 replacement = r'''@Composable
-private fun HomeScreen(modifier: Modifier = Modifier, playerCount: Int, matchCount: Int) {
+private fun HomeScreen(
+    modifier: Modifier = Modifier,
+    playerCount: Int,
+    matchCount: Int,
+    onTeamHubClick: () -> Unit = {}
+) {
     val pulse = rememberInfiniteTransition(label = "bttHeroPulse")
     val heroScale by pulse.animateFloat(
         initialValue = 1f,
@@ -68,7 +80,7 @@ private fun HomeScreen(modifier: Modifier = Modifier, playerCount: Int, matchCou
                             Text("BSI TECH TITANS", color = Color(0xFF55B8FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Surface(color = Color(0xFF12304B), shape = RoundedCornerShape(50)) {
+                    Surface(onClick = onTeamHubClick, color = Color(0xFF12304B), shape = RoundedCornerShape(50)) {
                         Text(
                             "TEAM HUB",
                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
