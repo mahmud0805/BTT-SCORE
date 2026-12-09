@@ -98,6 +98,7 @@ jobs:
           python3 app-patches/player_account_screen.py "$PROJECT_DIR"
           python3 app-patches/football_news.py "$PROJECT_DIR"
           python3 app-patches/premium_home_v2.py "$PROJECT_DIR"
+          python3 app-patches/premium_secondary_screens.py "$PROJECT_DIR"
           echo "BTT SCORE feature patches applied."
 
           PROJECT_DIR="$PROJECT_DIR" python3 - <<'PY'
