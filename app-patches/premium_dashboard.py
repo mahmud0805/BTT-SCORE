@@ -10,6 +10,12 @@ s = source.read_text()
 imports = [
     "import androidx.compose.foundation.background",
     "import androidx.compose.ui.graphics.Brush",
+    "import androidx.compose.animation.core.RepeatMode",
+    "import androidx.compose.animation.core.animateFloat",
+    "import androidx.compose.animation.core.infiniteRepeatable",
+    "import androidx.compose.animation.core.rememberInfiniteTransition",
+    "import androidx.compose.animation.core.tween",
+    "import androidx.compose.ui.graphics.graphicsLayer",
 ]
 for line in imports:
     if line not in s:
@@ -21,6 +27,16 @@ end = s.index("// Set these URLs later", start)
 
 replacement = r'''@Composable
 private fun HomeScreen(modifier: Modifier = Modifier, playerCount: Int, matchCount: Int) {
+    val pulse = rememberInfiniteTransition(label = "bttHeroPulse")
+    val heroScale by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.025f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bttHeroScale"
+    )
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -65,7 +81,10 @@ private fun HomeScreen(modifier: Modifier = Modifier, playerCount: Int, matchCou
             }
             item {
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().graphicsLayer {
+                        scaleX = heroScale
+                        scaleY = heroScale
+                    },
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF102944)),
                     shape = RoundedCornerShape(26.dp)
                 ) {
