@@ -35,7 +35,8 @@ private fun fetchFootballNews(onDone: (List<FootballNewsItem>) -> Unit, onError:
             }
             if (connection.responseCode !in 200..299) throw IllegalStateException("BBC Sport news feed is unavailable (${connection.responseCode}).")
             val parser = android.util.Xml.newPullParser()
-            connection.inputStream.use { parser.setInput(it, null) }
+            val xml = connection.inputStream.bufferedReader().use { it.readText() }
+            parser.setInput(java.io.StringReader(xml))
             val results = mutableListOf<FootballNewsItem>()
             var event = parser.eventType
             var inItem = false
