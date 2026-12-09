@@ -102,12 +102,12 @@ jobs:
           for key in ("SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY"):
               supabase_fields.append(f'        buildConfigField("String", "{key}", {json.dumps(os.getenv(key, ""))})')
           if "SUPABASE_URL" not in app_text:
-              app_text = app_text.replace("defaultConfig {", "defaultConfig {\\n" + "\\n".join(supabase_fields), 1)
+              app_text = app_text.replace("defaultConfig {", "defaultConfig {\n" + "\n".join(supabase_fields), 1)
           if "buildConfig = true" not in app_text:
               if "buildFeatures {" in app_text:
-                  app_text = app_text.replace("buildFeatures {", "buildFeatures {\\n        buildConfig = true", 1)
+                  app_text = app_text.replace("buildFeatures {", "buildFeatures {\n        buildConfig = true", 1)
               else:
-                  app_text = app_text.replace("android {", "android {\\n    buildFeatures { buildConfig = true }", 1)
+                  app_text = app_text.replace("android {", "android {\n    buildFeatures { buildConfig = true }", 1)
           app.write_text(app_text)
           print("Firebase config, Google Services plugin, Auth and Firestore dependencies configured.")
           PY
