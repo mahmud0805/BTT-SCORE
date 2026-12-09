@@ -525,7 +525,7 @@ class FirebaseRepository {
                     "userUid" to uid,
                     "xp" to 0,
                     "coins" to 0,
-                    "originalRating" to 50,
+                    "originalRating" to 60,
                     "boosterTier" to "NONE",
                     "boosterPercent" to 0,
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -548,7 +548,7 @@ class FirebaseRepository {
                         userUid = it.getString("userUid").orEmpty(),
                         xp = (it.getLong("xp") ?: 0L).toInt(),
                         coins = (it.getLong("coins") ?: 0L).toInt(),
-                        originalRating = (it.getLong("originalRating") ?: 50L).toInt(),
+                        originalRating = (it.getLong("originalRating") ?: 60L).toInt(),
                         boosterTier = it.getString("boosterTier") ?: "NONE",
                         boosterPercent = (it.getLong("boosterPercent") ?: 0L).toInt()
                     )
