@@ -175,7 +175,18 @@ service cloud.firestore {
         || (signedIn() && exists(/databases/$(database)/documents/players/$(playerId))
           && get(/databases/$(database)/documents/players/$(playerId)).data.userId == request.auth.uid)
         || (signedIn() && resource.data.userUid == request.auth.uid);
-      allow create: if signedIn()
+      allow create: if (
+        (isLegacyAdmin() || isPlatformAdmin())
+        && exists(/databases/$(database)/documents/players/$(playerId))
+        && get(/databases/$(database)/documents/players/$(playerId)).data.userId == request.resource.data.userUid
+        && request.resource.data.playerId == get(/databases/$(database)/documents/players/$(playerId)).data.id
+        && request.resource.data.xp is int && request.resource.data.xp >= 0
+        && request.resource.data.coins is int && request.resource.data.coins >= 0
+        && request.resource.data.originalRating == 50
+        && request.resource.data.boosterTier == 'NONE'
+        && request.resource.data.boosterPercent == 0
+        && request.resource.data.updatedAt == request.time
+      ) || (signedIn()
         && exists(/databases/$(database)/documents/players/$(playerId))
         && get(/databases/$(database)/documents/players/$(playerId)).data.userId == request.auth.uid
         && request.resource.data.keys().hasOnly([
@@ -223,6 +234,24 @@ service cloud.firestore {
           )
         );
       allow delete: if isLegacyAdmin() || isPlatformAdmin();
+    }
+
+    match /rewardMatchClaims/{claimId} {
+      allow read: if isLegacyAdmin() || isPlatformAdmin()
+        || (signedIn() && resource.data.userUid == request.auth.uid);
+      allow create: if (isLegacyAdmin() || isPlatformAdmin())
+        && request.resource.data.keys().hasOnly([
+          'matchId','playerId','userUid','xpAwarded','coinsAwarded',
+          'goals','assists','saves','tackles','keyPasses','awardedByUid','awardedAt'
+        ])
+        && request.resource.data.userUid is string
+        && request.resource.data.matchId is int
+        && request.resource.data.playerId is int
+        && request.resource.data.xpAwarded is int
+        && request.resource.data.coinsAwarded is int
+        && request.resource.data.awardedByUid == request.auth.uid
+        && request.resource.data.awardedAt == request.time;
+      allow update, delete: if isLegacyAdmin() || isPlatformAdmin();
     }
 
     match /boosterPurchases/{purchaseId} {
