@@ -414,6 +414,32 @@ service cloud.firestore {
       allow update, delete: if isLegacyAdmin() || isPlatformAdmin();
     }
 
+    // Append-only audit trail for admin reward corrections.
+    match /matchRewardAdjustments/{adjustmentId} {
+      allow read: if isLegacyAdmin() || isPlatformAdmin()
+        || (signedIn() && resource.data.userUid == request.auth.uid);
+      allow create: if (isLegacyAdmin() || isPlatformAdmin())
+        && request.resource.data.keys().hasOnly([
+          'matchId','playerId','userUid','xpDelta','coinsDelta',
+          'pendingXp','pendingCoins','oldRating','newRating',
+          'adjustedByUid','createdAt'
+        ])
+        && request.resource.data.matchId is int
+        && request.resource.data.playerId is int
+        && request.resource.data.userUid is string
+        && request.resource.data.xpDelta is int
+        && request.resource.data.coinsDelta is int
+        && request.resource.data.pendingXp is int
+        && request.resource.data.pendingCoins is int
+        && request.resource.data.oldRating is int
+        && request.resource.data.newRating is int
+        && request.resource.data.newRating >= 0
+        && request.resource.data.newRating <= 100
+        && request.resource.data.adjustedByUid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
     match /reports/{reportId} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
