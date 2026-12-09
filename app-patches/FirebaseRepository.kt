@@ -538,6 +538,44 @@ class FirebaseRepository {
             .addOnFailureListener { error -> onError(error.localizedMessage ?: "Report could not be submitted") }
     }
 
+    fun listenReports(
+        onData: (List<Map<String, Any>>) -> Unit,
+        onError: (String) -> Unit
+    ): ListenerRegistration {
+        return db.collection("reports")
+            .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    onError(error.localizedMessage ?: "Report inbox unavailable.")
+                    return@addSnapshotListener
+                }
+                onData(snapshot?.documents.orEmpty().map { document ->
+                    mapOf("id" to document.id) + document.data.orEmpty()
+                })
+            }
+    }
+
+    fun updateReportStatus(
+        reportId: String,
+        status: String,
+        onDone: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val uid = auth.currentUser?.uid
+        if (uid.isNullOrBlank() || status !in listOf("Reviewed", "Resolved")) {
+            onError("Report update is not valid.")
+            return
+        }
+        db.collection("reports").document(reportId).update(mapOf(
+            "status" to status,
+            "reviewedByUid" to uid,
+            "reviewedAt" to FieldValue.serverTimestamp()
+        )).addOnSuccessListener { onDone() }
+            .addOnFailureListener { error ->
+                onError(error.localizedMessage ?: "Could not update report status.")
+            }
+    }
+
     fun ensurePlayerRewardWallet(playerId: Long, onError: (String) -> Unit = {}) {
         val uid = auth.currentUser?.uid ?: return
         val ref = db.collection("playerRewards").document(playerId.toString())
