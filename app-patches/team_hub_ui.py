@@ -20,6 +20,6 @@ needle = '                "Progress" -> ProgressScreen(players, matches, matchEv
 route = '                "Players" -> PlayerProfilesScreen(players, matches, matchEvents, Modifier.padding(padding))'
 if route not in s:
     if needle not in s: raise SystemExit("Could not find Progress route in MainActivity.kt")
-    s = s.replace(needle, needle + '\\n' + route, 1)
+    s = s.replace(needle, needle + '\n' + route, 1)
 main.write_text(s)
 print("Player Profiles navigation route added.")
