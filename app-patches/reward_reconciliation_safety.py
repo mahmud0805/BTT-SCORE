@@ -5,12 +5,20 @@ root = Path(sys.argv[1])
 repo = root / "app/src/main/java/com/bttscore/app/FirebaseRepository.kt"
 s = repo.read_text(encoding="utf-8")
 
-anchor = '                val ratingRef = db.collection("playerMatchRatings").document('
-if "val adjustmentRef = db.collection(\"matchRewardAdjustments\")" not in s:
-    if anchor not in s: raise SystemExit("Adjustment history insertion point missing")
-    pos = s.index(anchor)
-    end = s.index("\n", pos)
-    s = s[:end+1] + '                val adjustmentRef = db.collection("matchRewardAdjustments").document()\n' + s[end+1:]
+method_start = s.index("fun reconcileMatchRewards(")
+method_end = s.index("\n    fun ", method_start + 10)
+method = s[method_start:method_end]
+decl = '                val adjustmentRef = db.collection("matchRewardAdjustments").document()'
+# Remove a previous misplaced declaration outside the reconciliation method.
+s = s.replace(decl + "\n", "", 1) if s.find(decl) < method_start else s
+method_start = s.index("fun reconcileMatchRewards(")
+method_end = s.index("\n    fun ", method_start + 10)
+method = s[method_start:method_end]
+rating_line = '                val ratingRef = db.collection("playerMatchRatings").document("${matchId}_${player.id}")'
+if decl not in method:
+    if rating_line not in method: raise SystemExit("Reconciliation rating reference insertion point missing")
+    method = method.replace(rating_line, rating_line + "\n" + decl, 1)
+s = s[:method_start] + method + s[method_end:]
 
 old = """                    val xpDelta = expectedXp - oldXp
                     val coinDelta = expectedCoins - oldCoins
