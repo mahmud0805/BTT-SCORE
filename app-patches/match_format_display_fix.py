@@ -14,8 +14,10 @@ new = '''                            Text("Format: ${match.matchFormat}", color 
                                     color = Color(0xFF70C8FF), fontSize = 10.sp)
                             }'''
 if old not in s:
-    if 'Text("Format: \${match.matchFormat}"' not in s:
+    escaped_line = 'Text("Format: \${match.matchFormat}"'
+    if escaped_line not in s:
         raise SystemExit("Match format display bug anchor not found")
+    s = s.replace(escaped_line, 'Text("Format: ${match.matchFormat}"', 1)
 else:
     s = s.replace(old, new, 1)
 p.write_text(s, encoding="utf-8")
