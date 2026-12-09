@@ -171,6 +171,11 @@ fun PlayerProfilesScreen(
                                 modifier = Modifier.size(104.dp).background(panel, RoundedCornerShape(52.dp)))
                         }
                         Text(player.name, color = white, style = MaterialTheme.typography.headlineSmall)
+                        if (profileBio.isNotBlank()) Text(profileBio, color = Color(0xFFB7C8D9), style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            listOf(profileCity.takeIf { it.isNotBlank() }, "Preferred foot: $profileFoot").filterNotNull().joinToString(" • "),
+                            color = Color(0xFF9FB4C9), style = MaterialTheme.typography.bodySmall
+                        )
                         if (player.accountType == "REGISTERED" && player.userId == currentUid && currentUid.isNotBlank()) {
                             OutlinedButton(enabled = !uploadingPhoto, onClick = { photoPicker.launch("image/*") }) {
                                 Text(if (uploadingPhoto) "UPLOADING…" else "CHANGE PROFILE PHOTO")
