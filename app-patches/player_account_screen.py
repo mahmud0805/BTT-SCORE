@@ -69,7 +69,13 @@ private fun PlayerAccountScreen(firebase: FirebaseRepository, context: Context, 
         }, enabled = !busy && loginEmail.isNotBlank() && loginPassword.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
             Text(if (busy) "SIGNING IN…" else "SIGN IN TO EXISTING ACCOUNT")
         }
-        Text("Forgot your password? Use RESET MY PASSWORD while signed in, or request a reset from your registered email after signing in to the account.", color = Color(0xFF8299B0), fontSize = 11.sp)
+        OutlinedButton(onClick = {
+            busy = true
+            firebase.sendPlayerPasswordReset(loginEmail,
+                onDone = { busy = false; message = "Password reset email sent. Check your inbox." },
+                onError = { busy = false; message = it })
+        }, enabled = !busy && loginEmail.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("FORGOT PASSWORD? SEND RESET EMAIL") }
+        Text("A reset link will be sent to the registered email address.", color = Color(0xFF8299B0), fontSize = 11.sp)
         if (message.isNotBlank()) Text(message, color = if (message.contains("sent", true) || message.contains("secured", true)) Color(0xFF42D392) else Color(0xFFFFC857), fontSize = 12.sp)
     }
 }
