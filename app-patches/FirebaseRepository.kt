@@ -459,7 +459,7 @@ class FirebaseRepository {
                 "updatedAt" to FieldValue.serverTimestamp()
             ))
             tx.set(purchaseRef, mapOf(
-                "playerId" to playerId,
+                "playerId" to playerId.toString(),
                 "userUid" to uid,
                 "tier" to tier.uppercase(),
                 "cost" to offer.first,
