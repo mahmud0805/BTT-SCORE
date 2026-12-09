@@ -5,24 +5,22 @@ root = Path(sys.argv[1])
 repo = root / "app/src/main/java/com/bttscore/app/FirebaseRepository.kt"
 s = repo.read_text(encoding="utf-8")
 
-anchor = '''                val ratingRef = db.collection("playerMatchRatings").document("\${matchId}_\${player.id}")
-                db.runTransaction { tx ->'''
-replacement = '''                val ratingRef = db.collection("playerMatchRatings").document("\${matchId}_\${player.id}")
-                val adjustmentRef = db.collection("matchRewardAdjustments").document()
-                db.runTransaction { tx ->'''
-if "val adjustmentRef = db.collection(\\"matchRewardAdjustments\\")" not in s:
+anchor = '                val ratingRef = db.collection("playerMatchRatings").document('
+if "val adjustmentRef = db.collection(\"matchRewardAdjustments\")" not in s:
     if anchor not in s: raise SystemExit("Adjustment history insertion point missing")
-    s = s.replace(anchor, replacement, 1)
+    pos = s.index(anchor)
+    end = s.index("\n", pos)
+    s = s[:end+1] + '                val adjustmentRef = db.collection("matchRewardAdjustments").document()\n' + s[end+1:]
 
-old = '''                    val xpDelta = expectedXp - oldXp
+old = """                    val xpDelta = expectedXp - oldXp
                     val coinDelta = expectedCoins - oldCoins
                     val currentXp = (wallet.getLong("xp") ?: 0L).toInt()
                     val currentCoins = (wallet.getLong("coins") ?: 0L).toInt()
                     val appliedXpDelta = xpDelta.coerceAtLeast(-currentXp)
                     val appliedCoinDelta = coinDelta.coerceAtLeast(-currentCoins)
                     val newXpBalance = currentXp + appliedXpDelta
-                    val newCoinBalance = currentCoins + appliedCoinDelta'''
-new = '''                    val xpDelta = expectedXp - oldXp
+                    val newCoinBalance = currentCoins + appliedCoinDelta"""
+new = """                    val xpDelta = expectedXp - oldXp
                     val coinDelta = expectedCoins - oldCoins
                     val pendingXp = (claim.getLong("pendingXpAdjustment") ?: 0L).toInt() + xpDelta
                     val pendingCoins = (claim.getLong("pendingCoinsAdjustment") ?: 0L).toInt() + coinDelta
@@ -33,12 +31,13 @@ new = '''                    val xpDelta = expectedXp - oldXp
                     val remainingXp = pendingXp - appliedXpDelta
                     val remainingCoins = pendingCoins - appliedCoinDelta
                     val newXpBalance = currentXp + appliedXpDelta
-                    val newCoinBalance = currentCoins + appliedCoinDelta'''
-if old in s: s = s.replace(old, new, 1)
+                    val newCoinBalance = currentCoins + appliedCoinDelta"""
+if old in s:
+    s = s.replace(old, new, 1)
 elif "val remainingCoins = pendingCoins - appliedCoinDelta" not in s:
     raise SystemExit("Pending adjustment calculation block missing")
 
-old = '''                    if (xpDelta != 0 || coinDelta != 0 || oldRating != newRating) {
+old = """                    if (xpDelta != 0 || coinDelta != 0 || oldRating != newRating) {
                         tx.update(walletRef, mapOf(
                             "xp" to newXpBalance,
                             "coins" to newCoinBalance,
@@ -56,9 +55,10 @@ old = '''                    if (xpDelta != 0 || coinDelta != 0 || oldRating != 
                             "goals" to goals, "assists" to assists, "saves" to saves,
                             "tackles" to tackles, "keyPasses" to keyPasses
                         ))
-                        "ADJUSTED:\${xpDelta}:\${coinDelta}:\${coinDelta - appliedCoinDelta}"
-                    } else "UNCHANGED"'''
-new = '''                    if (xpDelta != 0 || coinDelta != 0 || oldRating != newRating || pendingXp != 0 || pendingCoins != 0) {
+                        "ADJUSTED:" + xpDelta + ":" + coinDelta
+                    } else "UNCHANGED"
+"""
+new = """                    if (xpDelta != 0 || coinDelta != 0 || oldRating != newRating || pendingXp != 0 || pendingCoins != 0) {
                         tx.update(walletRef, mapOf(
                             "xp" to newXpBalance,
                             "coins" to newCoinBalance,
@@ -86,9 +86,11 @@ new = '''                    if (xpDelta != 0 || coinDelta != 0 || oldRating != 
                                 "adjustedByUid" to user.uid, "createdAt" to stamp
                             ))
                         }
-                        "ADJUSTED:\${appliedXpDelta}:\${appliedCoinDelta}:\${remainingCoins}"
-                    } else "UNCHANGED"'''
-if old in s: s = s.replace(old, new, 1)
+                        "ADJUSTED:" + appliedXpDelta + ":" + appliedCoinDelta + ":" + remainingCoins
+                    } else "UNCHANGED"
+"""
+if old in s:
+    s = s.replace(old, new, 1)
 elif "pendingCoinsAdjustment" not in s:
     raise SystemExit("Reconciliation write block missing")
 
