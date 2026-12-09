@@ -6,7 +6,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.google.firebase.firestore.ListenerRegistration
+imp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
 
 @Composable
 fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: Modifier = Modifier) {
@@ -66,6 +71,7 @@ fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: M
             adminTeams.forEach { adminTeam ->
                 TeamJoinRequestPanel(firebase, adminTeam, onStatus = { status = it })
                 TeamSquadPanel(firebase, adminTeam, onStatus = { status = it })
+                TeamBrandingPanel(firebase, adminTeam, onStatus = { status = it })
             }
         }
         Text("ACTIVE TEAMS", style = MaterialTheme.typography.titleLarge)
@@ -256,6 +262,60 @@ private fun PlayerAccountCard(firebase: FirebaseRepository, onStatus: (String) -
                 }) { Text("SEND PASSWORD RESET EMAIL") }
             }
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun TeamBrandingPanel(firebase: FirebaseRepository, membership: Map<String, Any>, onStatus: (String) -> Unit) {
+    val teamId = membership["teamId"]?.toString().orEmpty()
+    val context = LocalContext.current
+    var team by remember(teamId) { mutableStateOf<Map<String, Any>>(emptyMap()) }
+    var busy by remember(teamId) { mutableStateOf("") }
+    var error by remember(teamId) { mutableStateOf("") }
+    DisposableEffect(firebase, teamId) {
+        if (teamId.isBlank()) return@DisposableEffect onDispose { }
+        val listener = firebase.listenTeamDetails(teamId, { team = it }, { error = it })
+        onDispose { listener.remove() }
+    }
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && busy.isEmpty()) {
+            busy = "logo"; error = ""
+            firebase.uploadTeamImage(context, teamId, "logo", uri,
+                { busy = ""; error = "Team logo updated successfully."; onStatus(error) },
+                { busy = ""; error = it })
+        }
+    }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && busy.isEmpty()) {
+            busy = "cover"; error = ""
+            firebase.uploadTeamImage(context, teamId, "cover", uri,
+                { busy = ""; error = "Team cover photo updated successfully."; onStatus(error) },
+                { busy = ""; error = it })
+        }
+    }
+    val teamName = team["teamName"]?.toString() ?: membership["teamName"]?.toString() ?: "Team"
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("$teamName • TEAM BRANDING", style = MaterialTheme.typography.titleMedium)
+            val coverUrl = team["coverPhotoUrl"]?.toString().orEmpty()
+            if (coverUrl.isNotBlank()) {
+                AsyncImage(model = coverUrl, contentDescription = "Team cover photo", modifier = Modifier.fillMaxWidth().height(120.dp), contentScale = ContentScale.Crop)
+            } else Text("No team cover photo added yet.")
+            Button(enabled = busy.isEmpty() && teamId.isNotBlank(), onClick = { coverPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (busy == "cover") "Uploading cover…" else "Upload / Change Cover Photo")
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                val logoUrl = team["logoUrl"]?.toString().orEmpty()
+                if (logoUrl.isNotBlank()) {
+                    AsyncImage(model = logoUrl, contentDescription = "Team logo", modifier = Modifier.size(72.dp), contentScale = ContentScale.Fit)
+                } else Text("No logo")
+                Button(enabled = busy.isEmpty() && teamId.isNotBlank(), onClick = { logoPicker.launch("image/*") }) {
+                    Text(if (busy == "logo") "Uploading…" else "Upload / Change Logo")
+                }
+            }
+            Text("JPEG, PNG or WebP • Maximum 5 MB per image", style = MaterialTheme.typography.bodySmall)
+            if (error.isNotBlank()) Text(error, color = if (error.contains("successfully")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
         }
     }
 }
