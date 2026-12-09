@@ -296,6 +296,9 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'coins','boosterTier','boosterPercent','updatedAt'
           ])
+          && request.resource.data.coins is int
+          && request.resource.data.coins >= 0
+          && request.resource.data.updatedAt == request.time
           && (
             (request.resource.data.boosterTier == 'BRONZE'
               && request.resource.data.boosterPercent == 2
@@ -404,6 +407,8 @@ service cloud.firestore {
         )
         && getAfter(/databases/$(database)/documents/playerRewards/$(request.resource.data.playerId)).data.coins
           == get(/databases/$(database)/documents/playerRewards/$(request.resource.data.playerId)).data.coins - request.resource.data.cost
+        && getAfter(/databases/$(database)/documents/playerRewards/$(request.resource.data.playerId)).data.coins >= 0
+        && getAfter(/databases/$(database)/documents/playerRewards/$(request.resource.data.playerId)).data.updatedAt == request.time
         && getAfter(/databases/$(database)/documents/playerRewards/$(request.resource.data.playerId)).data.boosterTier == request.resource.data.tier
         && getAfter(/databases/$(database)/documents/playerRewards/$(request.resource.data.playerId)).data.boosterPercent == request.resource.data.boostPercent;
       allow update, delete: if isLegacyAdmin() || isPlatformAdmin();
