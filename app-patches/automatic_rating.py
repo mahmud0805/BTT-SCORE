@@ -36,6 +36,8 @@ elif "LIVE PLAYER RATINGS" not in s:
 main.write_text(s, encoding="utf-8")
 
 r = repo.read_text(encoding="utf-8")
+# Penalty goals must count toward post-match reward statistics exactly like regular goals.
+r = r.replace('val goals = rows.count { it.eventType.equals("Goal", true) }', 'val goals = rows.count { it.eventType.equals("Goal", true) || it.eventType.equals("Penalty Goal", true) }')
 # Final match rating and rating history use the same automatic 0.0–10.0 engine.
 if 'val opponentGoals = matchEvents.count' not in r:
     anchor = '            val matchEvents = events.filter { it.matchId == matchId }'
