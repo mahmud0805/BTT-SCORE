@@ -46,14 +46,17 @@ new = '''                NavigationBar(
                             alwaysShowLabel = true
                         )
                     }
-                    Box {
-                        NavigationBarItem(
-                            selected = selectedTab !in listOf("Home", "Matches", "Squad", "Players"),
-                            onClick = { showMoreTabs = true },
-                            icon = { Text("•••", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
-                            label = { Text("More", maxLines = 1, fontSize = 10.sp) },
-                            alwaysShowLabel = true
-                        )
+                    Box(Modifier.weight(1f)) {
+                        Row(Modifier.fillMaxWidth()) {
+                            NavigationBarItem(
+                                selected = selectedTab !in listOf("Home", "Matches", "Squad", "Players"),
+                                onClick = { showMoreTabs = true },
+                                icon = { Text("•••", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+                                label = { Text("More", maxLines = 1, fontSize = 10.sp) },
+                                alwaysShowLabel = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         DropdownMenu(
                             expanded = showMoreTabs,
                             onDismissRequest = { showMoreTabs = false },
