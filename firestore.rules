@@ -179,6 +179,9 @@ service cloud.firestore {
         (isLegacyAdmin() || isPlatformAdmin())
         && exists(/databases/$(database)/documents/players/$(playerId))
         && get(/databases/$(database)/documents/players/$(playerId)).data.userId == request.resource.data.userUid
+        && request.resource.data.keys().hasOnly([
+          'playerId','userUid','xp','coins','originalRating','boosterTier','boosterPercent','updatedAt'
+        ])
         && request.resource.data.playerId == get(/databases/$(database)/documents/players/$(playerId)).data.id
         && request.resource.data.xp is int && request.resource.data.xp >= 0
         && request.resource.data.coins is int && request.resource.data.coins >= 0
