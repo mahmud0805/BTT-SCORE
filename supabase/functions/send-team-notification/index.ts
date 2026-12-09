@@ -15,7 +15,7 @@ async function getGoogleToken(sa: { client_email: string; private_key: string })
   const now = Math.floor(Date.now() / 1000);
   const assertion = await new SignJWT({ scope: "https://www.googleapis.com/auth/firebase.messaging" })
     .setProtectedHeader({ alg: "RS256", typ: "JWT" })
-    .setIssuer(sa.client_email).setSubject(sa.client_email)
+    .setIssuer(sa.client_email)
     .setAudience("https://oauth2.googleapis.com/token")
     .setIssuedAt(now).setExpirationTime(now + 3600).sign(key);
   const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
@@ -54,8 +54,8 @@ Deno.serve(async (req: Request) => {
       method: "POST",
       headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
       body: JSON.stringify({ message: {
-        topic: "btt_team", notification: { title, body },
-        android: { priority: "HIGH", notification: { channel_id: "btt_team_updates" } },
+        topic: "btt_team",
+        android: { priority: "HIGH" },
         data: { title, body, type: "team_announcement" },
       } }),
     });
