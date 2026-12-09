@@ -16,7 +16,7 @@ if "fun listenRewardAdjustments(" not in r:
         onError: (String) -> Unit
     ): ListenerRegistration {
         val base = db.collection("matchRewardAdjustments")
-        val query = if (adminView) base.orderBy("createdAt", Query.Direction.DESCENDING)
+        val query = if (adminView) base.orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
             else base.whereEqualTo("userUid", uid)
         return query.addSnapshotListener { snapshot, error ->
             if (error != null) { onError(error.localizedMessage ?: "Reward adjustment history sync failed."); return@addSnapshotListener }
