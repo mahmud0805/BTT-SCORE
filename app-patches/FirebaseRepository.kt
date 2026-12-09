@@ -82,6 +82,29 @@ class FirebaseRepository {
         }.start()
     }
 
+    fun updatePlayerProfileDetails(
+        bio: String, city: String, preferredFoot: String,
+        onDone: () -> Unit, onError: (String) -> Unit
+    ) {
+        val user = auth.currentUser
+        if (user == null || user.isAnonymous) { onError("Secure your player account before editing profile details."); return }
+        val safeBio = bio.trim()
+        val safeCity = city.trim()
+        if (safeBio.length > 160 || safeCity.length > 60 || preferredFoot !in listOf("Right", "Left", "Both")) {
+            onError("Check the bio, city and preferred foot values."); return
+        }
+        db.collection("userProfiles").document(user.uid).set(
+            mapOf(
+                "bio" to safeBio,
+                "city" to safeCity,
+                "preferredFoot" to preferredFoot,
+                "updatedAt" to FieldValue.serverTimestamp()
+            ),
+            com.google.firebase.firestore.SetOptions.merge()
+        ).addOnSuccessListener { onDone() }
+            .addOnFailureListener { e -> onError(e.localizedMessage ?: "Profile details could not be saved.") }
+    }
+
     fun listenTeamDetails(teamId: String, onData: (Map<String, Any>) -> Unit, onError: (String) -> Unit): ListenerRegistration {
         return db.collection("teams").document(teamId).addSnapshotListener { snapshot, error ->
             if (error != null) { onError(error.localizedMessage ?: "Team details unavailable."); return@addSnapshotListener }
