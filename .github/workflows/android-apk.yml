@@ -109,6 +109,7 @@ jobs:
           python3 app-patches/score_event_consistency_fix.py "$PROJECT_DIR"
           python3 app-patches/admin_email_label.py "$PROJECT_DIR"
           python3 app-patches/navigation_and_system_bar_fixes.py "$PROJECT_DIR"
+          python3 app-patches/compact_bottom_navigation.py "$PROJECT_DIR"
           echo "BTT SCORE feature patches applied."
 
           PROJECT_DIR="$PROJECT_DIR" python3 - <<'PY'
