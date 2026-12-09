@@ -15,6 +15,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
+data class PlayerMatchRating(
+    val matchId: Long,
+    val playerId: Long,
+    val userUid: String,
+    val originalRating: Int,
+    val displayRating: Int,
+    val boosterTier: String,
+    val boosterPercent: Int,
+    val goals: Int,
+    val assists: Int,
+    val saves: Int,
+    val tackles: Int,
+    val keyPasses: Int,
+    val createdAtMillis: Long
+)
+
 data class PlayerReward(
     val playerId: Long,
     val userUid: String,
@@ -31,6 +47,7 @@ fun PlayerProfilesScreen(
     matches: List<MatchRecord>,
     events: List<MatchEvent>,
     reward: PlayerReward?,
+    ratingHistory: List<PlayerMatchRating>,
     currentUid: String,
     onEnsureWallet: (Long) -> Unit,
     onBuyBooster: (Long, String) -> Unit,
@@ -114,6 +131,26 @@ fun PlayerProfilesScreen(
                         if (player.accountType == "REGISTERED" && player.userId == currentUid && currentUid.isNotBlank()) {
                             HorizontalDivider(color = Color(0xFF263548))
                             Text("REWARDS & RATING", color = blue, style = MaterialTheme.typography.labelLarge)
+                            Text("MATCH RATING HISTORY", color = blue, style = MaterialTheme.typography.titleSmall)
+                            val personalRatings = ratingHistory.filter { it.playerId == player.id && it.userUid == currentUid }
+                            if (personalRatings.isEmpty()) {
+                                Text("No completed-match rating history yet. Ratings appear after an admin distributes match rewards.", color = Color(0xFFB7C8D9), style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                personalRatings.take(20).forEach { record ->
+                                    val match = matches.firstOrNull { it.id == record.matchId }
+                                    val dateLabel = if (match?.date?.isNotBlank() == true) match.date else if (record.createdAtMillis > 0L) java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(record.createdAtMillis)) else "Date unavailable"
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text("vs ${match?.opponent ?: "Match #${record.matchId}"}", color = white, style = MaterialTheme.typography.titleSmall)
+                                            Text("${record.originalRating} → ${record.displayRating}", color = Color(0xFFFFC857), style = MaterialTheme.typography.titleMedium)
+                                        }
+                                        Text("$dateLabel • Original ${record.originalRating} • Display ${record.displayRating}", color = Color(0xFF9FB4C9), style = MaterialTheme.typography.bodySmall)
+                                        Text(if (record.boosterTier == "NONE") "No booster used" else "${record.boosterTier} booster applied (+${record.boosterPercent}%)", color = Color(0xFF9FB4C9), style = MaterialTheme.typography.bodySmall)
+                                        Text("G ${record.goals}  •  A ${record.assists}  •  Saves ${record.saves}  •  Tackles ${record.tackles}  •  Key passes ${record.keyPasses}", color = Color(0xFFB7C8D9), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    HorizontalDivider(color = Color(0xFF263548))
+                                }
+                            }
                             if (reward != null && reward.playerId == player.id) {
                                 val displayRating = (reward.originalRating * (100 + reward.boosterPercent) / 100).coerceAtMost(100)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
