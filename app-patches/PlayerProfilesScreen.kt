@@ -1,0 +1,120 @@
+package com.bttscore.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun PlayerProfilesScreen(
+    players: List<Player>,
+    matches: List<MatchRecord>,
+    events: List<MatchEvent>,
+    modifier: Modifier = Modifier
+) {
+    var selectedId by remember { mutableStateOf<Long?>(null) }
+    val selected = players.firstOrNull { it.id == selectedId }
+    val ink = Color(0xFF090D14)
+    val panel = Color(0xFF151D2A)
+    val white = Color(0xFFF4F7FB)
+    val blue = Color(0xFF70C8FF)
+
+    LazyColumn(
+        modifier.fillMaxSize().background(ink).padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("PLAYER CENTRE", color = blue, style = MaterialTheme.typography.labelLarge)
+            Text("Player Profiles", color = white, style = MaterialTheme.typography.headlineMedium)
+            Text("Choose a squad member to view recorded career statistics.", color = Color(0xFF9FB4C9))
+        }
+        if (players.isEmpty()) {
+            item { Text("No players found. Add players to the squad first.", color = white) }
+        }
+        items(players.sortedBy { it.number.toIntOrNull() ?: Int.MAX_VALUE }, key = { it.id }) { player ->
+            val rows = events.filter { it.playerName.equals(player.name, true) }
+            val goals = rows.count { it.eventType.equals("Goal", true) }
+            val assists = rows.count { it.eventType.equals("Assist", true) }
+            val matchesPlayed = rows.map { it.matchId }.distinct().size
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { selectedId = if (selectedId == player.id) null else player.id },
+                colors = CardDefaults.cardColors(containerColor = panel),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(player.name, color = white, style = MaterialTheme.typography.titleMedium)
+                        Text("#${player.number} • ${player.position}", color = Color(0xFF9FB4C9))
+                        Text("${matchesPlayed} match events • ${goals} goals • ${assists} assists", color = blue, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(if (selectedId == player.id) "CLOSE" else "VIEW", color = blue, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        selected?.let { player ->
+            val rows = events.filter { it.playerName.equals(player.name, true) }
+            val matchIds = rows.map { it.matchId }.distinct()
+            val appearances = matchIds.size
+            val goals = rows.count { it.eventType.equals("Goal", true) }
+            val assists = rows.count { it.eventType.equals("Assist", true) }
+            val saves = rows.count { it.eventType.equals("Save", true) || it.eventType.equals("Super Save", true) }
+            val tackles = rows.count { it.eventType.equals("Tackle", true) }
+            val keyPasses = rows.count { it.eventType.equals("Key Pass", true) }
+            val completedMatches = matches.filter { it.id in matchIds && it.status.equals("Completed", true) }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("PLAYER CAREER CARD", color = blue, style = MaterialTheme.typography.labelLarge)
+                        Text(player.name, color = white, style = MaterialTheme.typography.headlineSmall)
+                        Text("#${player.number} • ${player.position}", color = Color(0xFF9FB4C9))
+                        HorizontalDivider(color = Color(0xFF263548))
+                        Text("RECORDED PERFORMANCE", color = blue, style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ProfileStat("GOALS", goals.toString(), Modifier.weight(1f))
+                            ProfileStat("ASSISTS", assists.toString(), Modifier.weight(1f))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ProfileStat("MATCHES WITH EVENTS", appearances.toString(), Modifier.weight(1f))
+                            ProfileStat("COMPLETED", completedMatches.size.toString(), Modifier.weight(1f))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ProfileStat("SAVES", saves.toString(), Modifier.weight(1f))
+                            ProfileStat("TACKLES", tackles.toString(), Modifier.weight(1f))
+                            ProfileStat("KEY PASSES", keyPasses.toString(), Modifier.weight(1f))
+                        }
+                        Text("Match-by-match record", color = blue, style = MaterialTheme.typography.titleSmall)
+                        if (rows.isEmpty()) Text("No match events recorded for this player yet.", color = Color(0xFFB7C8D9))
+                        rows.groupBy { it.matchId }.toSortedMap().forEach { (matchId, matchRows) ->
+                            val match = matches.firstOrNull { it.id == matchId }
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("vs ${match?.opponent ?: "Match #$matchId"} • ${match?.date ?: ""}", color = white)
+                                Text(matchRows.joinToString("  •  ") { "${it.eventType} ${it.minute}".trim() }, color = Color(0xFF9FB4C9), style = MaterialTheme.typography.bodySmall)
+                            }
+                            HorizontalDivider(color = Color(0xFF263548))
+                        }
+                        Text("Stats are calculated from recorded events. A match counts here only when at least one event is recorded for this player. Ratings, XP, coins, awards and transfer history are not yet connected to this profile.", color = Color(0xFF8FA4B9), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileStat(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = Color(0xFF202D3E)), shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(value, color = Color(0xFFF4F7FB), style = MaterialTheme.typography.titleLarge)
+            Text(label, color = Color(0xFF9FB4C9), style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
