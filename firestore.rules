@@ -162,7 +162,23 @@ service cloud.firestore {
             .hasOnly(['status','reviewedAt','reviewedByUid'])
           && request.resource.data.status in ['Approved','Rejected']
           && request.resource.data.reviewedByUid == request.auth.uid
-          && request.resource.data.reviewedAt == request.time);
+          && request.resource.data.reviewedAt == request.time)
+        || (signedIn()
+          && resource.data.userUid == request.auth.uid
+          && resource.data.status == 'Rejected'
+          && request.resource.data.teamId == resource.data.teamId
+          && request.resource.data.userUid == request.auth.uid
+          && request.resource.data.status == 'Pending'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['playerName','jerseyNumber','position','status','createdAt'])
+          && request.resource.data.playerName is string
+          && request.resource.data.playerName.size() >= 2
+          && request.resource.data.playerName.size() <= 60
+          && request.resource.data.jerseyNumber is string
+          && request.resource.data.jerseyNumber.size() <= 4
+          && request.resource.data.position is string
+          && request.resource.data.position.size() <= 30
+          && request.resource.data.createdAt == request.time);
       allow delete: if isPlatformAdmin()
         || (resource.data.teamId is string && isTeamAdmin(resource.data.teamId));
     }
