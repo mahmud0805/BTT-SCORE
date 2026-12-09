@@ -20,7 +20,8 @@ replace_once(
 )
 replace_once(
     '        var eventListener: com.google.firebase.firestore.ListenerRegistration? = null',
-    '        var eventListener: com.google.firebase.firestore.ListenerRegistration? = null\n        var rewardListener: com.google.firebase.firestore.ListenerRegistration? = null',
+    '        var eventListener: com.google.firebase.firestore.ListenerRegistration? = null\n        var rewardListener: com.google.firebase.firestore.ListenerRegistration? = null
+        var ratingHistoryListener: com.google.firebase.firestore.ListenerRegistration? = null',
     "reward listener declaration"
 )
 replace_once(
@@ -30,14 +31,15 @@ replace_once(
 )
 replace_once(
     '            eventListener?.remove()',
-    '            eventListener?.remove()\n            rewardListener?.remove()',
+    '            eventListener?.remove()\n            rewardListener?.remove()
+            ratingHistoryListener?.remove()',
     "reward listener cleanup"
 )
 replace_once(
     '                "Players" -> PlayerProfilesScreen(players, matches, matchEvents, Modifier.padding(padding))',
     '''                "Players" -> PlayerProfilesScreen(
                     players = players, matches = matches, events = matchEvents,
-                    reward = playerReward, currentUid = currentUid,
+                    reward = playerReward, ratingHistory = playerRatingHistory, currentUid = currentUid,
                     onEnsureWallet = { id -> firebase.ensurePlayerRewardWallet(id) },
                     onBuyBooster = { id, tier ->
                         firebase.buyPlayerBooster(id, tier,
