@@ -64,6 +64,10 @@ fun PlayerProfilesScreen(
     var coverPhotoUrl by remember { mutableStateOf("") }
     var photoStatus by remember { mutableStateOf("") }
     var uploadingPhoto by remember { mutableStateOf(false) }
+    var profileBio by remember { mutableStateOf("") }
+    var profileFoot by remember { mutableStateOf("Right") }
+    var profileCity by remember { mutableStateOf("") }
+    var savingProfile by remember { mutableStateOf(false) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             uploadingPhoto = true
@@ -96,6 +100,9 @@ fun PlayerProfilesScreen(
             val listener = firebase.listenUserProfile(uid, { profile ->
                 photoUrl = profile["photoUrl"]?.toString().orEmpty()
                 coverPhotoUrl = profile["coverPhotoUrl"]?.toString().orEmpty()
+                profileBio = profile["bio"]?.toString().orEmpty()
+                profileFoot = profile["preferredFoot"]?.toString() ?: "Right"
+                profileCity = profile["city"]?.toString().orEmpty()
             }, { photoStatus = it })
             onDispose { listener.remove() }
         }
@@ -171,6 +178,31 @@ fun PlayerProfilesScreen(
                             OutlinedButton(enabled = !uploadingPhoto, onClick = { coverPicker.launch("image/*") }) {
                                 Text(if (uploadingPhoto) "UPLOADING…" else "CHANGE PROFILE COVER")
                             }
+                            OutlinedTextField(
+                                value = profileBio, onValueChange = { if (it.length <= 160) profileBio = it },
+                                label = { Text("About me (160 characters)") }, modifier = Modifier.fillMaxWidth(),
+                                minLines = 2, maxLines = 3
+                            )
+                            OutlinedTextField(
+                                value = profileCity, onValueChange = { if (it.length <= 60) profileCity = it },
+                                label = { Text("City / Area") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+                            )
+                            Text("Preferred foot", color = Color(0xFFB7C8D9), style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("Right", "Left", "Both").forEach { foot ->
+                                    FilterChip(selected = profileFoot == foot, onClick = { profileFoot = foot }, label = { Text(foot) })
+                                }
+                            }
+                            Button(
+                                enabled = !savingProfile,
+                                onClick = {
+                                    savingProfile = true
+                                    firebase.updatePlayerProfileDetails(profileBio, profileCity, profileFoot,
+                                        { savingProfile = false; photoStatus = "Player profile details saved." },
+                                        { savingProfile = false; photoStatus = it })
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(if (savingProfile) "SAVING…" else "SAVE PROFILE DETAILS") }
                             if (photoStatus.isNotBlank()) Text(photoStatus, color = blue, style = MaterialTheme.typography.bodySmall)
                         }
                         Text("#${player.number} • ${player.position}", color = Color(0xFF9FB4C9))
