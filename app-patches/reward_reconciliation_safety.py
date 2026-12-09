@@ -55,7 +55,7 @@ old = """                    if (xpDelta != 0 || coinDelta != 0 || oldRating != 
                             "goals" to goals, "assists" to assists, "saves" to saves,
                             "tackles" to tackles, "keyPasses" to keyPasses
                         ))
-                        "ADJUSTED:" + xpDelta + ":" + coinDelta
+                        "ADJUSTED:${xpDelta}:${coinDelta}:${coinDelta - appliedCoinDelta}"
                     } else "UNCHANGED"
 """
 new = """                    if (xpDelta != 0 || coinDelta != 0 || oldRating != newRating || pendingXp != 0 || pendingCoins != 0) {
@@ -91,7 +91,7 @@ new = """                    if (xpDelta != 0 || coinDelta != 0 || oldRating != 
 """
 if old in s:
     s = s.replace(old, new, 1)
-elif "pendingCoinsAdjustment" not in s:
+elif "tx.set(adjustmentRef, mapOf(" not in s:
     raise SystemExit("Reconciliation write block missing")
 
 repo.write_text(s, encoding="utf-8")
