@@ -9,9 +9,9 @@ s = main.read_text(encoding="utf-8")
 r = repo.read_text(encoding="utf-8")
 
 # Persist attendance as part of the existing match document.
-marker = '    val substitutionLog: List<String> = emptyList(),\n'
+marker = '    val substitutionLog: List<String> = emptyList()\n'
 if marker in s and 'val attendance: Map<String, String>' not in s:
-    s = s.replace(marker, marker + '    val attendance: Map<String, String> = emptyMap()\n', 1)
+    s = s.replace(marker, '    val substitutionLog: List<String> = emptyList(),\n    val attendance: Map<String, String> = emptyMap()\n', 1)
 elif 'val attendance: Map<String, String>' not in s:
     raise SystemExit("MatchRecord model marker not found")
 
