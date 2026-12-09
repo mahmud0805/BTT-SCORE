@@ -262,6 +262,27 @@ class FirebaseRepository {
             .addOnFailureListener { e -> onError(e.localizedMessage ?: "Could not review join request.") }
     }
 
+
+    fun listenTeamPlayers(teamId: String, onData: (List<Map<String, Any>>) -> Unit, onError: (String) -> Unit): ListenerRegistration {
+        return db.collection("teams").document(teamId).collection("players")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) { onError(error.localizedMessage ?: "Squad could not be loaded."); return@addSnapshotListener }
+                onData(snapshot?.documents.orEmpty().map { it.data.orEmpty() + mapOf("playerId" to it.id) }
+                    .sortedBy { it["jerseyNumber"]?.toString()?.toIntOrNull() ?: 999 })
+            }
+    }
+
+    fun removeTeamPlayer(teamId: String, playerId: String, playerUid: String, onDone: () -> Unit, onError: (String) -> Unit) {
+        if (auth.currentUser == null || teamId.isBlank() || playerId.isBlank() || playerUid.isBlank()) {
+            onError("Player or team information is missing."); return
+        }
+        val batch = db.batch()
+        batch.delete(db.collection("teams").document(teamId).collection("players").document(playerId))
+        batch.delete(db.collection("teamMemberships").document("${teamId}_${playerUid}"))
+        batch.commit().addOnSuccessListener { onDone() }
+            .addOnFailureListener { e -> onError(e.localizedMessage ?: "Could not remove player from squad.") }
+    }
+
     fun checkPlatformAdmin(onResult: (Boolean) -> Unit) {
         val user = auth.currentUser
         if (user == null) { onResult(false); return }
