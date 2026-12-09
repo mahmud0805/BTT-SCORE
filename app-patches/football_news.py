@@ -24,7 +24,7 @@ private fun fetchFootballNews(onDone: (List<FootballNewsItem>) -> Unit, onError:
                 setRequestProperty("User-Agent", "BTT-SCORE-Android/1.0")
                 setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml")
             }
-            if (connection.responseCode !in 200..299) throw IllegalStateException("BBC Sport news feed is unavailable (\${connection.responseCode}).")
+            if (connection.responseCode !in 200..299) throw IllegalStateException("BBC Sport news feed is unavailable (${connection.responseCode}).")
             val parser = android.util.Xml.newPullParser()
             connection.inputStream.use { parser.setInput(it, null) }
             val results = mutableListOf<FootballNewsItem>()
@@ -46,7 +46,7 @@ private fun fetchFootballNews(onDone: (List<FootballNewsItem>) -> Unit, onError:
                 } else if (event == org.xmlpull.v1.XmlPullParser.END_TAG && parser.name.equals("item", true)) {
                     if (title.isNotBlank() && link.startsWith("https://")) {
                         val clean = android.text.Html.fromHtml(summary, android.text.Html.FROM_HTML_MODE_COMPACT).toString()
-                            .replace(Regex("\\\\s+"), " ").trim().take(260)
+                            .replace(Regex("\\s+"), " ").trim().take(260)
                         results.add(FootballNewsItem(title, clean, link, published))
                     }
                     inItem = false
