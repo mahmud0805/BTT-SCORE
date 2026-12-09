@@ -45,8 +45,8 @@ insert = '        ) { padding ->\n            when (selectedTab) {\n'
 # Dialog is appended after Scaffold so it is available over every tab.
 needle_end = '    }\n}\n\n'
 # Insert once at the end of BttScoreApp, immediately before its closing brace.
-marker = '                else -> HomeScreen(Modifier.padding(padding), players, matches, matchEvents, {}, {}, {}, {}, {}, {})\n            }\n        }\n    }\n}\n'
-replacement = '                else -> HomeScreen(Modifier.padding(padding), players, matches, matchEvents, {}, {}, {}, {}, {}, {})\n            }\n        }\n        if (showExitConfirmation) {\n            AlertDialog(\n                onDismissRequest = { showExitConfirmation = false },\n                title = { Text("Exit BTT SCORE?") },\n                text = { Text("Do you want to close the app?") },\n                confirmButton = { TextButton(onClick = { showExitConfirmation = false; (context as? android.app.Activity)?.finish() }) { Text("EXIT") } },\n                dismissButton = { TextButton(onClick = { showExitConfirmation = false }) { Text("CANCEL") } }\n            )\n        }\n    }\n}\n'
+marker = '                )\n            }\n        }\n    }\n}\n'
+replacement = '                )\n            }\n        }\n        if (showExitConfirmation) {\n            AlertDialog(\n                onDismissRequest = { showExitConfirmation = false },\n                title = { Text("Exit BTT SCORE?") },\n                text = { Text("Do you want to close the app?") },\n                confirmButton = { TextButton(onClick = { showExitConfirmation = false; (context as? android.app.Activity)?.finish() }) { Text("EXIT") } },\n                dismissButton = { TextButton(onClick = { showExitConfirmation = false }) { Text("CANCEL") } }\n            )\n        }\n    }\n}\n'
 if "Exit BTT SCORE?" not in s:
     if marker not in s:
         raise SystemExit("Could not find BttScoreApp end insertion point")
