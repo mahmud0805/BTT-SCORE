@@ -64,6 +64,7 @@ fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: M
             Text("TEAM ADMIN • JOIN REQUESTS", style = MaterialTheme.typography.titleLarge)
             adminTeams.forEach { adminTeam ->
                 TeamJoinRequestPanel(firebase, adminTeam, onStatus = { status = it })
+                TeamSquadPanel(firebase, adminTeam, onStatus = { status = it })
             }
         }
         Text("ACTIVE TEAMS", style = MaterialTheme.typography.titleLarge)
@@ -133,6 +134,44 @@ private fun TeamJoinRequestPanel(
                             { busyId = ""; onStatus("Join request rejected.") },
                             { busyId = ""; onStatus(it) })
                     }) { Text("Reject") }
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun TeamSquadPanel(firebase: FirebaseRepository, team: Map<String, Any>, onStatus: (String) -> Unit) {
+    val teamId = team["teamId"]?.toString().orEmpty()
+    val teamName = team["teamName"]?.toString() ?: "Team"
+    var players by remember(teamId) { mutableStateOf<List<Map<String, Any>>>(emptyList()) }
+    var removingId by remember(teamId) { mutableStateOf("") }
+    DisposableEffect(firebase, teamId) {
+        val listener = firebase.listenTeamPlayers(teamId, { players = it }, { onStatus(it) })
+        onDispose { listener.remove() }
+    }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("$teamName • SQUAD", style = MaterialTheme.typography.titleMedium)
+            Text("Players: ${players.size}")
+            if (players.isEmpty()) Text("No approved players in this squad yet.")
+            players.forEach { player ->
+                val playerId = player["playerId"]?.toString().orEmpty()
+                val playerUid = player["userUid"]?.toString().orEmpty()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text(player["name"]?.toString() ?: "Player", style = MaterialTheme.typography.bodyLarge)
+                        Text("#${player["jerseyNumber"] ?: "—"} • ${player["position"] ?: "—"}")
+                    }
+                    TextButton(enabled = removingId.isEmpty() && playerId.isNotBlank() && playerUid.isNotBlank(),
+                        onClick = {
+                            removingId = playerId
+                            firebase.removeTeamPlayer(teamId, playerId, playerUid,
+                                { removingId = ""; onStatus("Player removed from $teamName squad.") },
+                                { removingId = ""; onStatus(it) })
+                        }) { Text(if (removingId == playerId) "Removing…" else "Remove") }
                 }
                 HorizontalDivider()
             }
