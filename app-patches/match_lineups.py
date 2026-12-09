@@ -99,24 +99,24 @@ private fun MatchLineupEditor(
         title = { Text("Starting XI & Bench • " + match.opponent) },
         text = {
             Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("STARTING XI  •  \${starters.size}/11", fontWeight = FontWeight.Bold, color = Color(0xFF168BFF))
+                Text("STARTING XI  •  ${starters.size}/11", fontWeight = FontWeight.Bold, color = Color(0xFF168BFF))
                 players.forEach { player ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = player.id in starters, onCheckedChange = { checked ->
                             starters = if (checked && starters.size < 11) starters + player.id else starters - player.id
                             if (checked) bench = bench - player.id
                         }, enabled = player.id !in bench)
-                        Text("#\${player.number}  \${player.name}  •  \${player.position}", fontSize = 12.sp)
+                        Text("#${player.number}  ${player.name}  •  ${player.position}", fontSize = 12.sp)
                     }
                 }
                 Divider()
-                Text("SUBSTITUTE BENCH  •  \${bench.size}", fontWeight = FontWeight.Bold, color = Color(0xFF168BFF))
+                Text("SUBSTITUTE BENCH  •  ${bench.size}", fontWeight = FontWeight.Bold, color = Color(0xFF168BFF))
                 players.filter { it.id !in starters }.forEach { player ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = player.id in bench, onCheckedChange = { checked ->
                             bench = if (checked) bench + player.id else bench - player.id
                         })
-                        Text("#\${player.number}  \${player.name}", fontSize = 12.sp)
+                        Text("#${player.number}  ${player.name}", fontSize = 12.sp)
                     }
                 }
                 Text("A player can be in the Starting XI or substitute bench, not both. Maximum 11 starters.", color = Color.Gray, fontSize = 10.sp)
