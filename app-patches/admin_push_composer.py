@@ -60,6 +60,17 @@ if 'var pushTitle by remember' not in s:
     var pushBusy by remember { mutableStateOf(false) }
     var pushMessage by remember { mutableStateOf("") }''', 1)
 s = s.replace('listOf("Players", "Matches").forEach { item ->', 'listOf("Players", "Matches", "Notifications").forEach { item ->', 1)
+s = s.replace('listOf("Players", "Availability", "Matches", "Calendar", "Live Score", "Rewards", "Reports").forEach { item ->',
+              'listOf("Players", "Availability", "Matches", "Calendar", "Live Score", "Rewards", "Reports", "Notifications").forEach { item ->', 1)
+s = s.replace('''else -> AdminAccessScreen(
+                    firebase = firebase, cloudState = cloudState, cloudReady = cloudReady,''','''else -> AdminAccessScreen(
+                    firebase = firebase, context = context, cloudState = cloudState, cloudReady = cloudReady,''',1)
+s = s.replace('''private fun AdminAccessScreen(
+    firebase: FirebaseRepository, cloudState: String, cloudReady: Boolean,''','''private fun AdminAccessScreen(
+    firebase: FirebaseRepository, context: Context, cloudState: String, cloudReady: Boolean,''',1)
+s = s.replace('''OutlinedButton(onClick = { busy = true; firebase.signOutAdmin { isAdmin = false; busy = false; message = "Admin session ended." } }, enabled = !busy) { Text("LOG OUT") }''',
+              '''OutlinedButton(onClick = { busy = true; firebase.signOutAdmin { (context as? android.app.Activity)?.recreate() } }, enabled = !busy) { Text("LOG OUT") }''',1)
+
 s = s.replace('''            if (section == "Players") {
                 Row(Modifier.fillMaxWidth(),''','''            if (section == "Notifications") {
                 Text("SEND TEAM ANNOUNCEMENT", color = Color(0xFF62BCFF), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
