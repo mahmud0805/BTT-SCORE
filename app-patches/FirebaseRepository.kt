@@ -423,8 +423,13 @@ class FirebaseRepository {
                 if (previousStatus == "Approved") "You are already a member of this team."
                 else "A join request is already pending for this team."
             }
-            if (existing.exists()) tx.set(requestRef, request)
-            else tx.set(requestRef, request)
+            if (existing.exists()) tx.update(requestRef, mapOf(
+                "playerName" to request["playerName"],
+                "jerseyNumber" to request["jerseyNumber"],
+                "position" to request["position"],
+                "status" to "Pending",
+                "createdAt" to FieldValue.serverTimestamp()
+            )) else tx.set(requestRef, request)
         }.addOnSuccessListener { onDone() }
             .addOnFailureListener { e -> onError(e.localizedMessage ?: "Join request failed.") }
     }
