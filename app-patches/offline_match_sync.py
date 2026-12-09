@@ -99,7 +99,7 @@ new_remove = '''firebase.queueMatchEvents(updated, events,
                                     onQueued = { onEventsSaved(updated); busy = false; message = "Event saved on device; cloud sync queued." },
                                     onError = { message = "Sync issue: " + it })'''
 if old_remove in s: s = s.replace(old_remove, new_remove, 1)
-elif "message = \\"Event saved on device; cloud sync queued.\\"" not in s:
+elif "message = \"Event saved on device; cloud sync queued.\"" not in s:
     raise SystemExit("event removal cloud save call not found")
 
 old_save = '''firebase.replaceMatchEvents(updated,
@@ -128,28 +128,28 @@ elif "Event update queued for cloud sync." not in s:
 s = s.replace("firebase.replaceMatches(updated,", "firebase.queueMatches(updated, matches,",)
 s = s.replace(
     "onDone = { onMatchesSaved(updated); busy = false; message = success; eventMatch = changed },\n                                onError = { busy = false; message = it }",
-    "onQueued = { onMatchesSaved(updated); busy = false; message = success + \\" (sync queued)\\"; eventMatch = changed },\n                                onError = { message = \\"Sync issue: \\" + it }"
+    "onQueued = { onMatchesSaved(updated); busy = false; message = success + \" (sync queued)\"; eventMatch = changed },\n                                onError = { message = \"Sync issue: \" + it }"
 )
 s = s.replace(
-    "onDone = { onMatchesSaved(updated); busy = false; message = \\"Attendance saved for \\" + selected.opponent + \\".\\"; attendanceMatch = null },\n                    onError = { busy = false; message = it }",
-    "onQueued = { onMatchesSaved(updated); busy = false; message = \\"Attendance saved; cloud sync queued.\\"; attendanceMatch = null },\n                    onError = { message = \\"Sync issue: \\" + it }"
+    "onDone = { onMatchesSaved(updated); busy = false; message = \"Attendance saved for \" + selected.opponent + \".\"; attendanceMatch = null },\n                    onError = { busy = false; message = it }",
+    "onQueued = { onMatchesSaved(updated); busy = false; message = \"Attendance saved; cloud sync queued.\"; attendanceMatch = null },\n                    onError = { message = \"Sync issue: \" + it }"
 )
 s = s.replace(
-    "onDone = { onMatchesSaved(updated); busy = false; message = \\"Starting XI and substitutes saved.\\"; lineupMatch = null },\n                    onError = { busy = false; message = it }",
-    "onQueued = { onMatchesSaved(updated); busy = false; message = \\"Lineup saved; cloud sync queued.\\"; lineupMatch = null },\n                    onError = { message = \\"Sync issue: \\" + it }"
+    "onDone = { onMatchesSaved(updated); busy = false; message = \"Starting XI and substitutes saved.\"; lineupMatch = null },\n                    onError = { busy = false; message = it }",
+    "onQueued = { onMatchesSaved(updated); busy = false; message = \"Lineup saved; cloud sync queued.\"; lineupMatch = null },\n                    onError = { message = \"Sync issue: \" + it }"
 )
 # Remaining create/edit/delete match paths have the same callback shape.
 s = s.replace(
-    "onDone = { onMatchesSaved(updated); busy = false; message = \\"Match saved to cloud.\\"; showAddMatch = false },\n                onError = { busy = false; message = it }",
-    "onQueued = { onMatchesSaved(updated); busy = false; message = \\"Match saved; cloud sync queued.\\"; showAddMatch = false },\n                onError = { message = \\"Sync issue: \\" + it }"
+    "onDone = { onMatchesSaved(updated); busy = false; message = \"Match saved to cloud.\"; showAddMatch = false },\n                onError = { busy = false; message = it }",
+    "onQueued = { onMatchesSaved(updated); busy = false; message = \"Match saved; cloud sync queued.\"; showAddMatch = false },\n                onError = { message = \"Sync issue: \" + it }"
 )
 s = s.replace(
-    "onDone = { onMatchesSaved(updated); busy = false; message = \\"Match changes saved.\\"; editingMatch = null },\n                    onError = { busy = false; message = it }",
-    "onQueued = { onMatchesSaved(updated); busy = false; message = \\"Match changes queued for cloud sync.\\"; editingMatch = null },\n                    onError = { message = \\"Sync issue: \\" + it }"
+    "onDone = { onMatchesSaved(updated); busy = false; message = \"Match changes saved.\"; editingMatch = null },\n                    onError = { busy = false; message = it }",
+    "onQueued = { onMatchesSaved(updated); busy = false; message = \"Match changes queued for cloud sync.\"; editingMatch = null },\n                    onError = { message = \"Sync issue: \" + it }"
 )
 s = s.replace(
-    "onDone = { onMatchesSaved(updated); busy = false; message = \\"Match removed.\\"; editingMatch = null },\n                    onError = { busy = false; message = it }",
-    "onQueued = { onMatchesSaved(updated); busy = false; message = \\"Match removal queued for cloud sync.\\"; editingMatch = null },\n                    onError = { message = \\"Sync issue: \\" + it }"
+    "onDone = { onMatchesSaved(updated); busy = false; message = \"Match removed.\"; editingMatch = null },\n                    onError = { busy = false; message = it }",
+    "onQueued = { onMatchesSaved(updated); busy = false; message = \"Match removal queued for cloud sync.\"; editingMatch = null },\n                    onError = { message = \"Sync issue: \" + it }"
 )
 
 # Ensure no callback still passes onDone into the new queue method.
