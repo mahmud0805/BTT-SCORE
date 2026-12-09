@@ -88,17 +88,25 @@ service cloud.firestore {
         || (signedIn() && resource.data.requestedByUid == request.auth.uid);
       allow update, delete: if isPlatformAdmin();
     }
-    // Publicly viewable profile photo URL; only the signed-in owner may change it.
+    // Public profile details are readable by signed-in users; only the owner may edit them.
     match /userProfiles/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['photoUrl', 'coverPhotoUrl', 'updatedAt'])
+        && request.resource.data.keys().hasOnly([
+          'photoUrl', 'coverPhotoUrl', 'bio', 'city', 'preferredFoot', 'updatedAt'
+        ])
         && (!request.resource.data.keys().hasAny(['photoUrl'])
           || (request.resource.data.photoUrl is string && request.resource.data.photoUrl.size() <= 2048))
         && (!request.resource.data.keys().hasAny(['coverPhotoUrl'])
           || (request.resource.data.coverPhotoUrl is string && request.resource.data.coverPhotoUrl.size() <= 2048))
-        && (request.resource.data.keys().hasAny(['photoUrl']) || request.resource.data.keys().hasAny(['coverPhotoUrl']))
-        && request.resource.data.updatedAt == request.time;
+        && (!request.resource.data.keys().hasAny(['bio'])
+          || (request.resource.data.bio is string && request.resource.data.bio.size() <= 160))
+        && (!request.resource.data.keys().hasAny(['city'])
+          || (request.resource.data.city is string && request.resource.data.city.size() <= 60))
+        && (!request.resource.data.keys().hasAny(['preferredFoot'])
+          || request.resource.data.preferredFoot in ['Right', 'Left', 'Both'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.keys().hasAny(['photoUrl', 'coverPhotoUrl', 'bio', 'city', 'preferredFoot']);
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
