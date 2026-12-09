@@ -59,12 +59,12 @@ marker='''        if (adminTeams.isNotEmpty()) {
             HorizontalDivider()'''
 section='''        if (myTeams.isNotEmpty()) {
             HorizontalDivider()
-            Text("MY TEAMS • \${myTeams.size} MEMBERSHIP(S)", style = MaterialTheme.typography.titleLarge)
+            Text("MY TEAMS • ${myTeams.size} MEMBERSHIP(S)", style = MaterialTheme.typography.titleLarge)
             myTeams.forEach { membership ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         Text(membership["teamName"]?.toString() ?: "Team", style = MaterialTheme.typography.titleMedium)
-                        Text("Role: \${membership["role"]?.toString() ?: "PLAYER"} • \${membership["teamLocation"]?.toString().orEmpty()}")
+                        Text("Role: ${membership["role"]?.toString() ?: "PLAYER"} • ${membership["teamLocation"]?.toString().orEmpty()}")
                     }
                 }
             }
