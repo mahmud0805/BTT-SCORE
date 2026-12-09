@@ -250,7 +250,6 @@ private fun PlayerAccountCard(firebase: FirebaseRepository, onStatus: (String) -
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    var refresh by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val anonymous = firebase.isCurrentUserAnonymous()
     val currentEmail = firebase.currentUserEmail()
@@ -270,7 +269,7 @@ private fun PlayerAccountCard(firebase: FirebaseRepository, onStatus: (String) -
                 Button(enabled = !busy && email.isNotBlank() && password.length >= 6, onClick = {
                     busy = true
                     firebase.linkCurrentAccount(email, password,
-                        { busy = false; password = ""; refresh++; message = "Account secured. Your existing player identity is preserved." },
+                        { (context as? android.app.Activity)?.recreate() },
                         { busy = false; message = it })
                 }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "SECURING…" else "CREATE & SECURE ACCOUNT") }
                 TextButton(enabled = !busy && email.isNotBlank() && password.isNotBlank(), onClick = {
