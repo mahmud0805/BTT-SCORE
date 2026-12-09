@@ -11,7 +11,7 @@ const FIREBASE_JWKS = createRemoteJWKSet(
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-firebase-token, x-file-name, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-firebase-token, x-team-id, x-image-kind, x-file-name, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -55,7 +55,25 @@ Deno.serve(async (req: Request) => {
   if (bytes.byteLength > MAX_BYTES) return response({ error: "Image must be 5 MB or smaller." }, 413);
 
   const extension = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
-  const objectPath = `profiles/${uid}/${crypto.randomUUID()}.${extension}`;
+  const teamId = req.headers.get("x-team-id")?.trim() ?? "";
+  const imageKind = req.headers.get("x-image-kind")?.trim().toLowerCase() ?? "profile";
+  let objectPath = `profiles/${uid}/${crypto.randomUUID()}.${extension}`;
+
+  if (teamId || imageKind !== "profile") {
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(teamId) || !["logo", "cover"].includes(imageKind)) {
+      return response({ error: "A valid team ID and image type are required." }, 400);
+    }
+    // Firestore evaluates the caller token against membership read rules.
+    const membershipUrl = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/teamMemberships/${encodeURIComponent(teamId + "_" + uid)}`;
+    const membershipResponse = await fetch(membershipUrl, { headers: { Authorization: `Bearer ${token}` } });
+    if (!membershipResponse.ok) return response({ error: "Team image upload is not authorized." }, 403);
+    const membership = await membershipResponse.json();
+    const fields = membership.fields ?? {};
+    if (fields.role?.stringValue !== "ADMIN" || fields.status?.stringValue !== "Active" || fields.teamId?.stringValue !== teamId || fields.userUid?.stringValue !== uid) {
+      return response({ error: "Only an active team admin can change team images." }, 403);
+    }
+    objectPath = `teams/${teamId}/${imageKind}/${crypto.randomUUID()}.${extension}`;
+  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
