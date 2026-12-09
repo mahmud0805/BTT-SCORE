@@ -475,8 +475,13 @@ class FirebaseRepository {
                 val keyPasses = rows.count { it.eventType.equals("Key Pass", true) }
                 val xp = 20 + goals * 15 + assists * 10 + saves * 5 + tackles * 4 + keyPasses * 4
                 val coins = 10 + goals * 10 + assists * 7 + saves * 3 + tackles * 2 + keyPasses * 2
+                // Original rating is calculated from match events only. A booster changes
+                // the displayed rating for this match, never the underlying career rating.
+                val originalRating = (50 + goals * 8 + assists * 5 + saves * 3 + tackles * 2 + keyPasses * 2).coerceIn(0, 100)
                 val walletRef = db.collection("playerRewards").document(player.id.toString())
                 val claimRef = db.collection("rewardMatchClaims").document("${matchId}_${player.id}")
+                val ratingRef = db.collection("playerMatchRatings").document("${matchId}_${player.id}")
+                val boosterUseRef = db.collection("matchBoosterUses").document("${matchId}_${player.id}")
                 db.runTransaction { tx ->
                     val match = tx.get(matchRef)
                     require(match.getString("status").equals("Completed", true)) {
@@ -485,6 +490,11 @@ class FirebaseRepository {
                     val claim = tx.get(claimRef)
                     if (claim.exists()) return@runTransaction "ALREADY"
                     val wallet = tx.get(walletRef)
+                    val tier = if (wallet.exists()) wallet.getString("boosterTier") ?: "NONE" else "NONE"
+                    val percent = if (wallet.exists()) (wallet.getLong("boosterPercent") ?: 0L).toInt().coerceIn(0, 10) else 0
+                    val appliedPercent = if (tier != "NONE") percent else 0
+                    val displayRating = (originalRating * (100 + appliedPercent) / 100).coerceAtMost(100)
+                    val stamp = FieldValue.serverTimestamp()
                     if (wallet.exists()) {
                         require(wallet.getString("userUid") == player.userId) {
                             "Player wallet ownership mismatch for ${player.name}."
@@ -492,14 +502,32 @@ class FirebaseRepository {
                         tx.update(walletRef, mapOf(
                             "xp" to (wallet.getLong("xp") ?: 0L) + xp,
                             "coins" to (wallet.getLong("coins") ?: 0L) + coins,
-                            "updatedAt" to FieldValue.serverTimestamp()
+                            "originalRating" to originalRating,
+                            "boosterTier" to "NONE",
+                            "boosterPercent" to 0,
+                            "updatedAt" to stamp
                         ))
                     } else {
                         tx.set(walletRef, mapOf(
                             "playerId" to player.id, "userUid" to player.userId,
-                            "xp" to xp, "coins" to coins, "originalRating" to 50,
+                            "xp" to xp, "coins" to coins, "originalRating" to originalRating,
                             "boosterTier" to "NONE", "boosterPercent" to 0,
-                            "updatedAt" to FieldValue.serverTimestamp()
+                            "updatedAt" to stamp
+                        ))
+                    }
+                    tx.set(ratingRef, mapOf(
+                        "matchId" to matchId, "playerId" to player.id, "userUid" to player.userId,
+                        "originalRating" to originalRating, "appliedBoosterTier" to tier,
+                        "appliedBoosterPercent" to appliedPercent, "displayRating" to displayRating,
+                        "goals" to goals, "assists" to assists, "saves" to saves,
+                        "tackles" to tackles, "keyPasses" to keyPasses,
+                        "createdAt" to stamp
+                    ))
+                    if (tier != "NONE" && appliedPercent > 0) {
+                        tx.set(boosterUseRef, mapOf(
+                            "matchId" to matchId, "playerId" to player.id, "userUid" to player.userId,
+                            "tier" to tier, "boostPercent" to appliedPercent,
+                            "displayRating" to displayRating, "usedAt" to stamp
                         ))
                     }
                     tx.set(claimRef, mapOf(
@@ -507,7 +535,9 @@ class FirebaseRepository {
                         "xpAwarded" to xp, "coinsAwarded" to coins,
                         "goals" to goals, "assists" to assists, "saves" to saves,
                         "tackles" to tackles, "keyPasses" to keyPasses,
-                        "awardedByUid" to user.uid, "awardedAt" to FieldValue.serverTimestamp()
+                        "originalRating" to originalRating, "displayRating" to displayRating,
+                        "boosterTierUsed" to tier, "boosterPercentUsed" to appliedPercent,
+                        "awardedByUid" to user.uid, "awardedAt" to stamp
                     ))
                     "AWARDED"
                 }.addOnSuccessListener { result ->
