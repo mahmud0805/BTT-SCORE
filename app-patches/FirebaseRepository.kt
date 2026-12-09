@@ -49,7 +49,8 @@ class FirebaseRepository {
                                 connectTimeout = 20000
                                 readTimeout = 30000
                                 doOutput = true
-                                setRequestProperty("Content-Type", mimeType!!)\n                                setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+                                setRequestProperty("Content-Type", mimeType!!)
+                                setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
                                 setRequestProperty("x-firebase-token", tokenResult.token.orEmpty())
                                 setFixedLengthStreamingMode(bytes.size)
                             }
@@ -457,8 +458,6 @@ class FirebaseRepository {
             .addOnSuccessListener { onDone() }
             .addOnFailureListener { error -> onError(error.localizedMessage ?: "Report could not be submitted") }
     }
-
-    fun currentUserId(): String = auth.currentUser?.uid.orEmpty()
 
     fun ensurePlayerRewardWallet(playerId: Long, onError: (String) -> Unit = {}) {
         val uid = auth.currentUser?.uid ?: return
