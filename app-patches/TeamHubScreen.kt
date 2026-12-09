@@ -251,6 +251,7 @@ private fun PlayerAccountCard(firebase: FirebaseRepository, onStatus: (String) -
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
     val anonymous = firebase.isCurrentUserAnonymous()
     val currentEmail = firebase.currentUserEmail()
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -275,7 +276,7 @@ private fun PlayerAccountCard(firebase: FirebaseRepository, onStatus: (String) -
                 TextButton(enabled = !busy && email.isNotBlank() && password.isNotBlank(), onClick = {
                     busy = true
                     firebase.signInPlayerAccount(email, password,
-                        { busy = false; password = ""; refresh++; message = "Signed in to existing account." },
+                        { (context as? android.app.Activity)?.recreate() },
                         { busy = false; message = it })
                 }) { Text("LOGIN TO EXISTING ACCOUNT") }
                 Text("Note: logging into a different existing account switches player identity; guest data is not automatically merged. Use Create & Secure to preserve this guest identity.", style = MaterialTheme.typography.bodySmall)
