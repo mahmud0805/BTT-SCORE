@@ -92,7 +92,7 @@ select{position:fixed;right:12px;bottom:12px;max-width:240px;background:#111d2d;
   $("score").textContent=goals.length+" - "+against.length;
   const bttSide=String(selected.homeAway||"Home").toLowerCase()==="away"?"AWAY":"HOME";
   $("leftMeta").textContent=bttSide;
-  $("rightMeta").textContent=bttSide==="HOME"?"HOME":"AWAY";
+  $("rightMeta").textContent=bttSide==="HOME"?"AWAY":"HOME";
   $("period").textContent=String(selected.period||"1st Half").toUpperCase();
   $("venue").textContent=selected.venue||"BTT TECH TITANS";
   $("status").textContent=String(selected.status||"SCHEDULED").toUpperCase();
