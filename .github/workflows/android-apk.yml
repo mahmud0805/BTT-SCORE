@@ -89,6 +89,7 @@ jobs:
           python3 app-patches/match_calendar_attendance.py "$PROJECT_DIR"
           python3 app-patches/offline_match_sync.py "$PROJECT_DIR"
           python3 app-patches/match_reminders.py "$PROJECT_DIR"
+          python3 app-patches/remote_push_notifications.py "$PROJECT_DIR"
           python3 app-patches/in_app_notifications.py "$PROJECT_DIR"
           python3 app-patches/multi_team_memberships.py "$PROJECT_DIR"
           python3 app-patches/match_format_customization.py "$PROJECT_DIR"
