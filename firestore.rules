@@ -175,7 +175,13 @@ service cloud.firestore {
     }
     match /tournaments/{tournamentId} {
       allow read: if true;
-      allow create, update, delete: if isLegacyAdmin();
+      allow create: if isLegacyAdmin()
+        || (request.resource.data.ownerTeamId is string
+          && isTeamAdmin(request.resource.data.ownerTeamId));
+      allow update, delete: if isLegacyAdmin()
+        || (resource.data.ownerTeamId is string
+          && isTeamAdmin(resource.data.ownerTeamId)
+          && request.resource.data.ownerTeamId == resource.data.ownerTeamId);
     }
     match /seasons/{seasonId} {
       allow read: if true;
