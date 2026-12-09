@@ -56,15 +56,7 @@ fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: M
             Text("PLATFORM ADMIN • REGISTRATION QUEUE", style = MaterialTheme.typography.titleLarge)
             if (registrationRequests.isEmpty()) Text("No pending team registrations.")
             registrationRequests.forEach { request ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(request["teamName"]?.toString() ?: "Team request", style = MaterialTheme.typography.titleMedium)
-                        Text("Admin: ${request["adminDisplayName"] ?: "—"}")
-                        Text("Location: ${request["location"] ?: "—"}")
-                        Text("Request ID: ${request["requestId"] ?: "—"}", style = MaterialTheme.typography.labelSmall)
-                        Text("Pending review. Team activation and first-admin provisioning are not yet available in this screen.")
-                    }
-                }
+                TeamRegistrationReviewCard(firebase, request, onStatus = { status = it })
             }
         }
         if (adminTeams.isNotEmpty()) {
@@ -143,6 +135,37 @@ private fun TeamJoinRequestPanel(
                     }) { Text("Reject") }
                 }
                 HorizontalDivider()
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamRegistrationReviewCard(
+    firebase: FirebaseRepository,
+    request: Map<String, Any>,
+    onStatus: (String) -> Unit
+) {
+    val requestId = request["requestId"]?.toString().orEmpty()
+    var busy by remember(requestId) { mutableStateOf(false) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(request["teamName"]?.toString() ?: "Team request", style = MaterialTheme.typography.titleMedium)
+            Text("Admin: ${request["adminDisplayName"] ?: "—"}")
+            Text("Location: ${request["location"] ?: "—"}")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = !busy && requestId.isNotBlank(), onClick = {
+                    busy = true
+                    firebase.reviewTeamRegistration(requestId, true,
+                        { busy = false; onStatus("Team approved. Team and first admin membership created.") },
+                        { busy = false; onStatus(it) })
+                }) { Text(if (busy) "Working…" else "Approve") }
+                OutlinedButton(enabled = !busy && requestId.isNotBlank(), onClick = {
+                    busy = true
+                    firebase.reviewTeamRegistration(requestId, false,
+                        { busy = false; onStatus("Team registration rejected.") },
+                        { busy = false; onStatus(it) })
+                }) { Text("Reject") }
             }
         }
     }
