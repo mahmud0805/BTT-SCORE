@@ -13,6 +13,8 @@ main.write_text(s)
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -23,6 +25,12 @@ class BttFirebaseMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(message)
         val title = message.notification?.title ?: message.data["title"] ?: "BTT SCORE"
         val body = message.notification?.body ?: message.data["body"] ?: "New team update"
+        val prefs = getSharedPreferences("btt_score", MODE_PRIVATE)
+        val saved = try { JSONArray(prefs.getString("notifications", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val updated = JSONArray()
+        updated.put(JSONObject().put("id", "push-" + System.currentTimeMillis()).put("title", title).put("body", body).put("createdAt", System.currentTimeMillis()))
+        for (i in 0 until minOf(saved.length(), 99)) updated.put(saved.getJSONObject(i))
+        prefs.edit().putString("notifications", updated.toString()).apply()
         val channelId = "btt_team_updates"
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
