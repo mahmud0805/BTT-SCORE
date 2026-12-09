@@ -4,13 +4,6 @@ import sys
 root=Path(sys.argv[1])
 p=root/"app/src/main/java/com/bttscore/app/MainActivity.kt"
 s=p.read_text(encoding="utf-8")
-# Explicit imports required by the premium dashboard decorations.
-for imp in ("import androidx.compose.foundation.BorderStroke", "import androidx.compose.foundation.shape.CircleShape"):
-    if imp not in s:
-        package_end = s.find("\n", s.find("package "))
-        if package_end < 0: raise SystemExit("Kotlin package declaration missing")
-        s = s[:package_end+1] + imp + "\n" + s[package_end+1:]
-
 old='HomeScreen(Modifier.padding(padding), players.size, matches.size) { selectedTab = "Team Hub" }'
 new='''HomeScreen(Modifier.padding(padding), players, matches, matchEvents,
                     { selectedTab = "Team Hub" }, { selectedTab = "Matches" },
@@ -51,7 +44,7 @@ private fun HomeScreen(
                         Image(painterResource(id=R.drawable.btt_team_logo),contentDescription="BTT official logo",modifier=Modifier.size(52.dp))
                         Column { Text("BTT SCORE",color=SoftWhite,fontSize=24.sp,fontWeight=FontWeight.Black); Text("BSI TECH TITANS  •  MATCHDAY HUB",color=Color(0xFF70C8FF),fontSize=9.sp,fontWeight=FontWeight.ExtraBold) }
                     }
-                    Surface(onClick=onNotificationsClick,color=Color(0xFF142B43),shape=CircleShape,border=BorderStroke(1.dp,Color(0xFF28547A))) { Box(Modifier.size(42.dp),contentAlignment=Alignment.Center) { Text("♢",color=Color(0xFF8BD2FF),fontSize=23.sp) } }
+                    Surface(onClick=onNotificationsClick,color=Color(0xFF142B43),shape=androidx.compose.foundation.shape.CircleShape,border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF28547A))) { Box(Modifier.size(42.dp),contentAlignment=Alignment.Center) { Text("♢",color=Color(0xFF8BD2FF),fontSize=23.sp) } }
                 }
             }
             item {
@@ -62,7 +55,7 @@ private fun HomeScreen(
                         Text("Your club. Your players. Every match, in one place.",color=Color(0xFFC1D4E7),fontSize=12.sp)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             Button(onClick=onMatchesClick,shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF078CFF))) { Text("MATCH CENTER  →",fontSize=10.sp,fontWeight=FontWeight.ExtraBold) }
-                            OutlinedButton(onClick=onTeamHubClick,shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,Color(0xFF5CAFEA))) { Text("TEAM HUB",color=Color.White,fontSize=10.sp) }
+                            OutlinedButton(onClick=onTeamHubClick,shape=RoundedCornerShape(12.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF5CAFEA))) { Text("TEAM HUB",color=Color.White,fontSize=10.sp) }
                         }
                     }
                 }
