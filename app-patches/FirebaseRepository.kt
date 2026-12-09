@@ -78,6 +78,58 @@ class FirebaseRepository {
         }.start()
     }
 
+    fun listenTeamDetails(teamId: String, onData: (Map<String, Any>) -> Unit, onError: (String) -> Unit): ListenerRegistration {
+        return db.collection("teams").document(teamId).addSnapshotListener { snapshot, error ->
+            if (error != null) { onError(error.localizedMessage ?: "Team details unavailable."); return@addSnapshotListener }
+            onData(snapshot?.data.orEmpty())
+        }
+    }
+
+    fun uploadTeamImage(
+        context: android.content.Context, teamId: String, imageKind: String, imageUri: android.net.Uri,
+        onDone: (String) -> Unit, onError: (String) -> Unit
+    ) {
+        val user = auth.currentUser
+        if (user == null) { onError("Please sign in as a team admin."); return }
+        if (teamId.isBlank() || imageKind !in listOf("logo", "cover")) { onError("Team or image type is invalid."); return }
+        val mimeType = context.contentResolver.getType(imageUri)?.lowercase()
+        if (mimeType !in listOf("image/jpeg", "image/png", "image/webp")) { onError("Choose a JPEG, PNG, or WebP image."); return }
+        Thread {
+            try {
+                val bytes = context.contentResolver.openInputStream(imageUri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("Could not read the selected image.")
+                if (bytes.isEmpty() || bytes.size > 5 * 1024 * 1024) throw IllegalArgumentException("Image must be 5 MB or smaller.")
+                user.getIdToken(false).addOnSuccessListener { tokenResult ->
+                    Thread {
+                        var connection: java.net.HttpURLConnection? = null
+                        try {
+                            val url = java.net.URL("${BuildConfig.SUPABASE_URL}/functions/v1/upload-profile-image")
+                            connection = (url.openConnection() as java.net.HttpURLConnection).apply {
+                                requestMethod = "POST"; connectTimeout = 20000; readTimeout = 30000; doOutput = true
+                                setRequestProperty("Content-Type", mimeType!!)
+                                setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+                                setRequestProperty("x-firebase-token", tokenResult.token.orEmpty())
+                                setRequestProperty("x-team-id", teamId)
+                                setRequestProperty("x-image-kind", imageKind)
+                                setFixedLengthStreamingMode(bytes.size)
+                            }
+                            connection.outputStream.use { it.write(bytes) }
+                            val code = connection.responseCode
+                            val body = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                            if (code !in 200..299) throw IllegalStateException(org.json.JSONObject(body).optString("error", "Team image upload failed ($code)."))
+                            val imageUrl = org.json.JSONObject(body).getString("url")
+                            val field = if (imageKind == "logo") "logoUrl" else "coverPhotoUrl"
+                            db.collection("teams").document(teamId).update(mapOf(field to imageUrl, "updatedAt" to FieldValue.serverTimestamp()))
+                                .addOnSuccessListener { onDone(imageUrl) }
+                                .addOnFailureListener { e -> onError(e.localizedMessage ?: "Image uploaded but team profile could not be updated.") }
+                        } catch (e: Exception) { onError(e.localizedMessage ?: "Team image upload failed.") }
+                        finally { connection?.disconnect() }
+                    }.start()
+                }.addOnFailureListener { e -> onError(e.localizedMessage ?: "Could not verify your sign-in.") }
+            } catch (e: Exception) { onError(e.localizedMessage ?: "Could not read the selected image.") }
+        }.start()
+    }
+
     fun signInAnonymously(onReady: (String) -> Unit, onError: (String) -> Unit) {
         val current = auth.currentUser
         if (current != null) { onReady(current.uid); return }
