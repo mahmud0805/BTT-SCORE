@@ -27,6 +27,8 @@ new = '''                            Text("\${event.minute}'  \${event.eventType
                             }, enabled = !busy) { Text("EDIT") }
                             TextButton(onClick = {
                                 val updated = events.filterNot { it.id == event.id }'''
+old = old.replace("\\\\$", "$ ").replace("$ ", "$")
+new = new.replace("\\\\$", "$ ").replace("$ ", "$")
 if old in source:
     source = source.replace(old, new, 1)
 elif 'editingEvent = event' not in source:
