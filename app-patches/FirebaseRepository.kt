@@ -24,10 +24,12 @@ class FirebaseRepository {
         context: android.content.Context,
         imageUri: android.net.Uri,
         onDone: (String) -> Unit,
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        imageKind: String = "profile"
     ) {
         val user = auth.currentUser
         if (user == null) { onError("Please sign in before uploading a photo."); return }
+        if (imageKind !in listOf("profile", "cover")) { onError("Profile image type is invalid."); return }
         val mimeType = context.contentResolver.getType(imageUri)?.lowercase()
         if (mimeType !in listOf("image/jpeg", "image/png", "image/webp")) {
             onError("Choose a JPEG, PNG, or WebP image."); return
@@ -52,6 +54,7 @@ class FirebaseRepository {
                                 setRequestProperty("Content-Type", mimeType!!)
                                 setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
                                 setRequestProperty("x-firebase-token", tokenResult.token.orEmpty())
+                                setRequestProperty("x-image-kind", imageKind)
                                 setFixedLengthStreamingMode(bytes.size)
                             }
                             connection.outputStream.use { it.write(bytes) }
@@ -62,8 +65,9 @@ class FirebaseRepository {
                                 org.json.JSONObject(body).optString("error", "Image upload failed ($code).")
                             )
                             val photoUrl = org.json.JSONObject(body).getString("url")
+                            val profileField = if (imageKind == "cover") "coverPhotoUrl" else "photoUrl"
                             db.collection("userProfiles").document(user.uid).set(
-                                mapOf("photoUrl" to photoUrl, "updatedAt" to FieldValue.serverTimestamp()),
+                                mapOf(profileField to photoUrl, "updatedAt" to FieldValue.serverTimestamp()),
                                 com.google.firebase.firestore.SetOptions.merge()
                             ).addOnSuccessListener { onDone(photoUrl) }
                                 .addOnFailureListener { e -> onError(e.localizedMessage ?: "Photo uploaded but profile could not be updated.") }
