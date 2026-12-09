@@ -89,6 +89,7 @@ jobs:
           python3 app-patches/player_of_match_final_award.py "$PROJECT_DIR"
           python3 app-patches/admin_report_inbox.py "$PROJECT_DIR"
           python3 app-patches/player_availability.py "$PROJECT_DIR"
+          python3 app-patches/match_calendar_attendance.py "$PROJECT_DIR"
           echo "Admin access, player profiles, rewards wallet, match reward distribution, cloud events, and starting XI, live match clock, and substitution tracking patches applied."
 
           PROJECT_DIR="$PROJECT_DIR" python3 - <<'PY'
