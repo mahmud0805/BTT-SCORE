@@ -36,17 +36,17 @@ elif "LIVE PLAYER RATINGS" not in s:
 main.write_text(s, encoding="utf-8")
 
 r = repo.read_text(encoding="utf-8")
+# Final match rating and rating history use the same automatic 0.0–10.0 engine.
+if 'val opponentGoals = matchEvents.count' not in r:
+    anchor = '            val matchEvents = events.filter { it.matchId == matchId }'
+    if anchor not in r:
+        raise SystemExit("Could not find match event list in reward distribution")
+    r = r.replace(anchor, anchor + '\n            val opponentGoals = matchEvents.count { it.eventType.equals("Opponent Goal", true) || it.eventType.equals("Own Goal", true) }', 1)
 old_rating = '(50 + goals * 8 + assists * 5 + saves * 3 + tackles * 2 + keyPasses * 2).coerceIn(0, 100)'
 if old_rating in r:
     r = r.replace(old_rating, 'calculateAutomaticPlayerRating(player, rows, opponentGoals)', 1)
-    old_anchor = '                val originalRating = calculateAutomaticPlayerRating(player, rows, opponentGoals)'
-    if old_anchor not in r:
-        r = r.replace('                val originalRating = calculateAutomaticPlayerRating(player, rows, opponentGoals)', old_anchor, 1)
-elif 'calculateAutomaticPlayerRating(player, rows, opponentGoals)' not in r:
-    raise SystemExit("Legacy rating formula not found")
-if 'val opponentGoals = matchEvents.count' not in r:
-    anchor = '                // Original rating is calculated from match events only.'
-    r = r.replace(anchor, '                val opponentGoals = matchEvents.count { it.eventType.equals("Opponent Goal", true) || it.eventType.equals("Own Goal", true) }\n' + anchor, 1)
+elif 'val originalRating = calculateAutomaticPlayerRating(player, rows, opponentGoals)' not in r:
+    raise SystemExit("Could not find legacy rating formula to replace")
 repo.write_text(r, encoding="utf-8")
 
 p = profiles.read_text(encoding="utf-8")
