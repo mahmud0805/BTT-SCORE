@@ -15,11 +15,17 @@ if '"Players"' not in tabs:
         tabs = tabs.replace('"Squad",', '"Squad", "Players",', 1)
     else:
         tabs = tabs.replace('"Teams",', '"Players", "Teams",', 1)
-    s = s[:m.start()] + tabs + s[m.end():]
+if '"Team Hub"' not in tabs:
+    tabs = tabs.replace('"Home",', '"Home", "Team Hub",', 1)
+s = s[:m.start()] + tabs + s[m.end():]
 needle = '                "Progress" -> ProgressScreen(players, matches, matchEvents, Modifier.padding(padding))'
-route = '                "Players" -> PlayerProfilesScreen(players, matches, matchEvents, Modifier.padding(padding))'
-if route not in s:
-    if needle not in s: raise SystemExit("Could not find Progress route in MainActivity.kt")
-    s = s.replace(needle, needle + '\n' + route, 1)
+routes = [
+    '                "Players" -> PlayerProfilesScreen(players, matches, matchEvents, Modifier.padding(padding))',
+    '                "Team Hub" -> TeamHubScreen(firebase, cloudReady, Modifier.padding(padding))'
+]
+for route in routes:
+    if route not in s:
+        if needle not in s: raise SystemExit("Could not find Progress route in MainActivity.kt")
+        s = s.replace(needle, needle + '\n' + route, 1)
 main.write_text(s)
-print("Player Profiles navigation route added.")
+print("Player Profiles and Team Hub navigation routes added.")
