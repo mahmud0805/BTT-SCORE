@@ -57,9 +57,11 @@ Deno.serve(async (req: Request) => {
   const extension = contentType === "image/jpeg" ? "jpg" : contentType.split("/")[1];
   const teamId = req.headers.get("x-team-id")?.trim() ?? "";
   const imageKind = req.headers.get("x-image-kind")?.trim().toLowerCase() ?? "profile";
-  let objectPath = `profiles/${uid}/${crypto.randomUUID()}.${extension}`;
+  let objectPath = `profiles/${uid}/profile/${crypto.randomUUID()}.${extension}`;
 
-  if (teamId || imageKind !== "profile") {
+  if (!teamId && ["profile", "cover"].includes(imageKind)) {
+    objectPath = `profiles/${uid}/${imageKind}/${crypto.randomUUID()}.${extension}`;
+  } else if (teamId || !["profile", "cover"].includes(imageKind)) {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(teamId) || !["logo", "cover"].includes(imageKind)) {
       return response({ error: "A valid team ID and image type are required." }, 400);
     }
