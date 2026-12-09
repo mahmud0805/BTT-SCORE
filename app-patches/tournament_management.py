@@ -138,7 +138,7 @@ fun TournamentScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier
     val selectedTeams = activeTeams.filter { selectedTeamIds.contains(it.first) }
     val canCreate = cloudReady && !busy && name.trim().length >= 3 &&
         ownerTeamId in activeAdminIds && selectedTeams.size >= 2 &&
-        (format == "LEAGUE" || (format == "KNOCKOUT" && (selectedTeams.size and (selectedTeams.size - 1)) == 0) || (format == "GROUP_KNOCKOUT" && selectedTeams.size >= 4 && selectedTeams.size % 4 == 0))
+        (format == "LEAGUE" || (format == "KNOCKOUT" && (selectedTeams.size and (selectedTeams.size - 1)) == 0) || (format == "GROUP_KNOCKOUT" && selectedTeams.size in listOf(4, 8, 16)))
 
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("TOURNAMENTS", style = MaterialTheme.typography.headlineMedium)
@@ -173,7 +173,7 @@ fun TournamentScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier
                         }
                     }
                     if (format == "KNOCKOUT") Text("Knockout requires 2, 4, 8 or 16 teams.")
-                    if (format == "GROUP_KNOCKOUT") Text("Group stage requires 4, 8, 12 or 16 teams; teams are split into groups of four.")
+                    if (format == "GROUP_KNOCKOUT") Text("Group stage supports 4, 8 or 16 teams; the top two teams in each group advance.")
                     Button(enabled = canCreate, onClick = {
                         busy = true
                         val participantRows = if (format == "GROUP_KNOCKOUT") assignTournamentGroups(selectedTeams.map { mapOf("teamId" to it.first, "teamName" to it.second) }) else selectedTeams.map { mapOf("teamId" to it.first, "teamName" to it.second) }
