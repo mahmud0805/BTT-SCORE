@@ -90,6 +90,7 @@ fun PlayerProfilesScreen(
         val uid = selected?.userId.orEmpty()
         if (uid.isBlank()) {
             photoUrl = ""
+            coverPhotoUrl = ""
             onDispose { }
         } else {
             val listener = firebase.listenUserProfile(uid, { profile ->
