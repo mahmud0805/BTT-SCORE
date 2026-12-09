@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+
+ data class PlayerReward(\n    val playerId: Long,\n    val userUid: String,\n    val xp: Int,\n    val coins: Int,\n    val originalRating: Int,\n    val boosterTier: String,\n    val boosterPercent: Int\n)
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -18,10 +20,17 @@ fun PlayerProfilesScreen(
     players: List<Player>,
     matches: List<MatchRecord>,
     events: List<MatchEvent>,
+    reward: PlayerReward?,
+    currentUid: String,
+    onEnsureWallet: (Long) -> Unit,
+    onBuyBooster: (Long, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedId by remember { mutableStateOf<Long?>(null) }
     val selected = players.firstOrNull { it.id == selectedId }
+    LaunchedEffect(selected?.id, selected?.userId, currentUid) {
+        if (selected != null && currentUid.isNotBlank() && selected.userId == currentUid && selected.accountType == "REGISTERED") onEnsureWallet(selected.id)
+    }
     val ink = Color(0xFF090D14)
     val panel = Color(0xFF151D2A)
     val white = Color(0xFFF4F7FB)
@@ -90,6 +99,41 @@ fun PlayerProfilesScreen(
                             ProfileStat("SAVES", saves.toString(), Modifier.weight(1f))
                             ProfileStat("TACKLES", tackles.toString(), Modifier.weight(1f))
                             ProfileStat("KEY PASSES", keyPasses.toString(), Modifier.weight(1f))
+                        }
+
+                        if (player.accountType == "REGISTERED" && player.userId == currentUid && currentUid.isNotBlank()) {
+                            HorizontalDivider(color = Color(0xFF263548))
+                            Text("REWARDS & RATING", color = blue, style = MaterialTheme.typography.labelLarge)
+                            if (reward != null && reward.playerId == player.id) {
+                                val displayRating = (reward.originalRating * (100 + reward.boosterPercent) / 100).coerceAtMost(100)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ProfileStat("XP", reward.xp.toString(), Modifier.weight(1f))
+                                    ProfileStat("COINS", reward.coins.toString(), Modifier.weight(1f))
+                                    ProfileStat("ORIGINAL", reward.originalRating.toString(), Modifier.weight(1f))
+                                    ProfileStat("DISPLAY", displayRating.toString(), Modifier.weight(1f))
+                                }
+                                if (reward.boosterTier != "NONE") {
+                                    Text("${reward.boosterTier} BOOSTER ACTIVE • +${reward.boosterPercent}% (Original rating unchanged)", color = Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
+                                } else {
+                                    Text("Buy one booster with earned coins. Only one booster can be active at a time.", color = Color(0xFFB7C8D9), style = MaterialTheme.typography.bodySmall)
+                                    listOf(Triple("BRONZE", 100, 2), Triple("SILVER", 250, 5), Triple("GOLD", 450, 8), Triple("DIAMOND", 700, 10)).forEach { offer ->
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("${offer.first} • +${offer.third}% rating", color = white, style = MaterialTheme.typography.labelLarge)
+                                                Text("${offer.second} coins", color = Color(0xFF9FB4C9), style = MaterialTheme.typography.bodySmall)
+                                            }
+                                            Button(
+                                                enabled = reward.boosterTier == "NONE" && reward.coins >= offer.second,
+                                                onClick = { onBuyBooster(player.id, offer.first) }
+                                            ) { Text("BUY") }
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text("Setting up your secure reward wallet…", color = Color(0xFFB7C8D9), style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else if (player.accountType != "REGISTERED") {
+                            Text("Link a registered player account to use personal XP, coins and boosters.", color = Color(0xFF8FA4B9), style = MaterialTheme.typography.bodySmall)
                         }
                         Text("Match-by-match record", color = blue, style = MaterialTheme.typography.titleSmall)
                         if (rows.isEmpty()) Text("No match events recorded for this player yet.", color = Color(0xFFB7C8D9))
