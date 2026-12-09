@@ -245,7 +245,10 @@ class FirebaseRepository {
                 val id = doc.getLong("id") ?: doc.id.toLongOrNull() ?: return@mapNotNull null
                 val name = doc.getString("name") ?: return@mapNotNull null
                 Player(id, name, doc.getString("number") ?: "", doc.getString("position") ?: "Forward",
-                    doc.getString("userId") ?: "", doc.getString("accountType") ?: "GUEST")
+                    doc.getString("userId") ?: "", doc.getString("accountType") ?: "GUEST",
+                    doc.getString("availabilityStatus") ?: "Available",
+                    doc.getString("availabilityNote") ?: "",
+                    doc.getString("expectedReturn") ?: "")
             }
             onData(rows)
         }
@@ -307,10 +310,42 @@ class FirebaseRepository {
             hashMapOf<String, Any>(
                 "id" to p.id, "name" to p.name, "number" to p.number,
                 "position" to p.position, "userId" to p.userId,
-                "accountType" to p.accountType
+                "accountType" to p.accountType,
+                "availabilityStatus" to p.availabilityStatus,
+                "availabilityNote" to p.availabilityNote,
+                "expectedReturn" to p.expectedReturn
             )
         }
         replaceCollection("players", rows, onDone, onError)
+    }
+
+    fun updatePlayerAvailability(
+        playerId: Long,
+        status: String,
+        note: String,
+        expectedReturn: String,
+        onDone: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (auth.currentUser == null) {
+            onError("Secure admin sign-in is required.")
+            return
+        }
+        if (status !in listOf("Available", "Doubtful", "Injured", "Suspended")
+            || note.length > 180 || expectedReturn.length > 30) {
+            onError("Availability details are invalid.")
+            return
+        }
+        db.collection("players").document(playerId.toString()).update(mapOf(
+            "availabilityStatus" to status,
+            "availabilityNote" to note,
+            "expectedReturn" to expectedReturn,
+            "availabilityUpdatedAt" to FieldValue.serverTimestamp(),
+            "availabilityUpdatedBy" to auth.currentUser?.uid.orEmpty()
+        )).addOnSuccessListener { onDone() }
+            .addOnFailureListener { error ->
+                onError(error.localizedMessage ?: "Could not update player availability.")
+            }
     }
 
     fun replaceMatches(matches: List<MatchRecord>, onDone: () -> Unit, onError: (String) -> Unit) {
