@@ -38,6 +38,7 @@ fun TeamHubScreen(firebase: FirebaseRepository, cloudReady: Boolean, modifier: M
         onDispose { listener?.remove(); adminListener?.remove(); registrationListener?.remove() }
     }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PlayerAccountCard(firebase, onStatus = { status = it })
         Text("TEAM HUB", style = MaterialTheme.typography.headlineMedium)
         Text("Find a team, request to join, or register a new team.")
         OutlinedTextField(teamName, { teamName = it }, label = { Text("New team name") }, modifier = Modifier.fillMaxWidth())
@@ -206,6 +207,55 @@ private fun TeamRegistrationReviewCard(
                         { busy = false; onStatus(it) })
                 }) { Text("Reject") }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun PlayerAccountCard(firebase: FirebaseRepository, onStatus: (String) -> Unit) {
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+    val anonymous = firebase.isCurrentUserAnonymous()
+    val currentEmail = firebase.currentUserEmail()
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("PLAYER ACCOUNT", style = MaterialTheme.typography.titleMedium)
+            if (anonymous) {
+                Text("Guest session • not yet protected by a password")
+                Text("Create an account below to keep the same player ID, team membership and join requests when changing phones or reinstalling.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text("Signed in: $currentEmail")
+                Text("Your player account is linked to a permanent sign-in.", style = MaterialTheme.typography.bodySmall)
+            }
+            OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(password, { password = it }, label = { Text(if (anonymous) "Create password (6+ characters)" else "Password") }, singleLine = true, enabled = !busy, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+            if (anonymous) {
+                Button(enabled = !busy && email.isNotBlank() && password.length >= 6, onClick = {
+                    busy = true
+                    firebase.linkCurrentAccount(email, password,
+                        { busy = false; password = ""; refresh++; message = "Account secured. Your existing player identity is preserved." },
+                        { busy = false; message = it })
+                }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "SECURING…" else "CREATE & SECURE ACCOUNT") }
+                TextButton(enabled = !busy && email.isNotBlank() && password.isNotBlank(), onClick = {
+                    busy = true
+                    firebase.signInPlayerAccount(email, password,
+                        { busy = false; password = ""; refresh++; message = "Signed in to existing account." },
+                        { busy = false; message = it })
+                }) { Text("LOGIN TO EXISTING ACCOUNT") }
+                Text("Note: logging into a different existing account switches player identity; guest data is not automatically merged. Use Create & Secure to preserve this guest identity.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                TextButton(enabled = !busy && email.isNotBlank(), onClick = {
+                    busy = true
+                    firebase.sendPlayerPasswordReset(email,
+                        { busy = false; message = "Password reset email sent if the address is registered." },
+                        { busy = false; message = it })
+                }) { Text("SEND PASSWORD RESET EMAIL") }
+            }
+            if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
