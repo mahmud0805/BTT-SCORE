@@ -76,6 +76,7 @@ jobs:
           python3 app-patches/player_achievements.py "$PROJECT_DIR"
           python3 app-patches/player_rating_trend.py "$PROJECT_DIR"
           python3 app-patches/squad_leaderboard.py "$PROJECT_DIR"
+          python3 app-patches/team_performance_summary.py "$PROJECT_DIR"
           python3 app-patches/player_comparison.py "$PROJECT_DIR"
           python3 app-patches/public_live_match_clock.py "$PROJECT_DIR"
           python3 app-patches/public_match_lineup.py "$PROJECT_DIR"
