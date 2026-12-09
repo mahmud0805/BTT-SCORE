@@ -7,6 +7,8 @@ repo = root / "app/src/main/java/com/bttscore/app/FirebaseRepository.kt"
 ui = root / "app/src/main/java/com/bttscore/app/TournamentScreen.kt"
 
 main_text = main.read_text(encoding="utf-8")
+if "import androidx.compose.foundation.horizontalScroll" not in main_text:
+    main_text = main_text.replace("import androidx.compose.foundation.verticalScroll", "import androidx.compose.foundation.verticalScroll\nimport androidx.compose.foundation.horizontalScroll", 1)
 if '"Tournaments"' not in main_text:
     old = 'listOf("Home", "Team Hub", "Matches", "Progress", "Squad", "Players", "Report", "Contact", "Settings").forEach { tab ->'
     new = 'Row(Modifier.horizontalScroll(rememberScrollState())) { listOf("Home", "Team Hub", "Tournaments", "Matches", "Progress", "Squad", "Players", "Report", "Contact", "Settings").forEach { tab ->'
