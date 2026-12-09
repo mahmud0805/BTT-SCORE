@@ -7,9 +7,9 @@ s=p.read_text(encoding="utf-8")
 # Explicit imports required by the premium dashboard decorations.
 for imp in ("import androidx.compose.foundation.BorderStroke", "import androidx.compose.foundation.shape.CircleShape"):
     if imp not in s:
-        package_end = s.find("\\n", s.find("package "))
+        package_end = s.find("\n", s.find("package "))
         if package_end < 0: raise SystemExit("Kotlin package declaration missing")
-        s = s[:package_end+1] + imp + "\\n" + s[package_end+1:]
+        s = s[:package_end+1] + imp + "\n" + s[package_end+1:]
 
 old='HomeScreen(Modifier.padding(padding), players.size, matches.size) { selectedTab = "Team Hub" }'
 new='''HomeScreen(Modifier.padding(padding), players, matches, matchEvents,
