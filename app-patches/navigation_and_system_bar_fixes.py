@@ -20,6 +20,11 @@ insert = """        super.onCreate(savedInstanceState)
         // Keep Android's system navigation area in the app's dark navy palette.
         window.statusBarColor = android.graphics.Color.rgb(9, 13, 20)
         window.navigationBarColor = android.graphics.Color.rgb(21, 29, 42)
+        // Android 15 enforces edge-to-edge for target SDK 35; paint the window behind
+        // the transparent gesture-navigation region so it never falls back to black.
+        val systemNavBackground = android.graphics.Color.rgb(21, 29, 42)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(systemNavBackground))
+        window.decorView.setBackgroundColor(systemNavBackground)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isStatusBarContrastEnforced = false
             window.isNavigationBarContrastEnforced = false
