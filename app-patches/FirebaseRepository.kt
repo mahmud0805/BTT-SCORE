@@ -391,4 +391,83 @@ class FirebaseRepository {
             .addOnSuccessListener { onDone() }
             .addOnFailureListener { error -> onError(error.localizedMessage ?: "Report could not be submitted") }
     }
+
+    fun currentUserId(): String = auth.currentUser?.uid.orEmpty()
+
+    fun ensurePlayerRewardWallet(playerId: Long, onError: (String) -> Unit = {}) {
+        val uid = auth.currentUser?.uid ?: return
+        val ref = db.collection("playerRewards").document(playerId.toString())
+        ref.get().addOnSuccessListener { doc ->
+            if (!doc.exists()) {
+                ref.set(mapOf(
+                    "playerId" to playerId,
+                    "userUid" to uid,
+                    "xp" to 0,
+                    "coins" to 0,
+                    "originalRating" to 50,
+                    "boosterTier" to "NONE",
+                    "boosterPercent" to 0,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )).addOnFailureListener { e -> onError(e.localizedMessage ?: "Could not initialize player rewards.") }
+            } else if (doc.getString("userUid") != uid) {
+                onError("This player reward wallet belongs to another account.")
+            }
+        }.addOnFailureListener { e -> onError(e.localizedMessage ?: "Could not load player reward wallet.") }
+    }
+
+    fun listenMyPlayerReward(onData: (PlayerReward?) -> Unit, onError: (String) -> Unit): ListenerRegistration {
+        val uid = auth.currentUser?.uid.orEmpty()
+        return db.collection("playerRewards").whereEqualTo("userUid", uid)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) { onError(error.localizedMessage ?: "Reward wallet sync failed."); return@addSnapshotListener }
+                val doc = snapshot?.documents?.firstOrNull()
+                onData(doc?.let {
+                    PlayerReward(
+                        playerId = it.getLong("playerId") ?: it.id.toLongOrNull() ?: 0L,
+                        userUid = it.getString("userUid").orEmpty(),
+                        xp = (it.getLong("xp") ?: 0L).toInt(),
+                        coins = (it.getLong("coins") ?: 0L).toInt(),
+                        originalRating = (it.getLong("originalRating") ?: 50L).toInt(),
+                        boosterTier = it.getString("boosterTier") ?: "NONE",
+                        boosterPercent = (it.getLong("boosterPercent") ?: 0L).toInt()
+                    )
+                })
+            }
+    }
+
+    fun buyPlayerBooster(playerId: Long, tier: String, onDone: () -> Unit, onError: (String) -> Unit) {
+        val uid = auth.currentUser?.uid
+        if (uid == null) { onError("Sign in to your player account first."); return }
+        val offer = when (tier.uppercase()) {
+            "BRONZE" -> 100 to 2
+            "SILVER" -> 250 to 5
+            "GOLD" -> 450 to 8
+            "DIAMOND" -> 700 to 10
+            else -> { onError("Unknown booster type."); return }
+        }
+        val walletRef = db.collection("playerRewards").document(playerId.toString())
+        val purchaseRef = db.collection("boosterPurchases").document()
+        db.runTransaction { tx ->
+            val wallet = tx.get(walletRef)
+            require(wallet.getString("userUid") == uid) { "This wallet is not linked to your account." }
+            require((wallet.getLong("coins") ?: 0L) >= offer.first) { "Not enough coins for this booster." }
+            require((wallet.getString("boosterTier") ?: "NONE") == "NONE") { "Use your active booster before buying another." }
+            tx.update(walletRef, mapOf(
+                "coins" to (wallet.getLong("coins") ?: 0L) - offer.first,
+                "boosterTier" to tier.uppercase(),
+                "boosterPercent" to offer.second,
+                "updatedAt" to FieldValue.serverTimestamp()
+            ))
+            tx.set(purchaseRef, mapOf(
+                "playerId" to playerId,
+                "userUid" to uid,
+                "tier" to tier.uppercase(),
+                "cost" to offer.first,
+                "boostPercent" to offer.second,
+                "createdAt" to FieldValue.serverTimestamp()
+            ))
+        }.addOnSuccessListener { onDone() }
+            .addOnFailureListener { e -> onError(e.localizedMessage ?: "Booster purchase failed.") }
+    }
+
 }
