@@ -9,11 +9,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 
- data class PlayerReward(\n    val playerId: Long,\n    val userUid: String,\n    val xp: Int,\n    val coins: Int,\n    val originalRating: Int,\n    val boosterTier: String,\n    val boosterPercent: Int\n)
+
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+
+data class PlayerReward(
+    val playerId: Long,
+    val userUid: String,
+    val xp: Int,
+    val coins: Int,
+    val originalRating: Int,
+    val boosterTier: String,
+    val boosterPercent: Int
+)
 
 @Composable
 fun PlayerProfilesScreen(
