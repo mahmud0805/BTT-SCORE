@@ -204,9 +204,9 @@ fun PlayerProfilesScreen(
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                             Text("vs ${match?.opponent ?: "Match #${record.matchId}"}", color = white, style = MaterialTheme.typography.titleSmall)
-                                            Text("${record.originalRating} → ${record.displayRating}", color = Color(0xFFFFC857), style = MaterialTheme.typography.titleMedium)
+                                            Text("${formatPlayerRating(record.originalRating)} → ${formatPlayerRating(record.displayRating)}", color = Color(0xFFFFC857), style = MaterialTheme.typography.titleMedium)
                                         }
-                                        Text("$dateLabel • Original ${record.originalRating} • Display ${record.displayRating}", color = Color(0xFF9FB4C9), style = MaterialTheme.typography.bodySmall)
+                                        Text("$dateLabel • Original ${formatPlayerRating(record.originalRating)} • Display ${formatPlayerRating(record.displayRating)}", color = Color(0xFF9FB4C9), style = MaterialTheme.typography.bodySmall)
                                         Text(if (record.boosterTier == "NONE") "No booster used" else "${record.boosterTier} booster applied (+${record.boosterPercent}%)", color = Color(0xFF9FB4C9), style = MaterialTheme.typography.bodySmall)
                                         Text("G ${record.goals}  •  A ${record.assists}  •  Saves ${record.saves}  •  Tackles ${record.tackles}  •  Key passes ${record.keyPasses}", color = Color(0xFFB7C8D9), style = MaterialTheme.typography.bodySmall)
                                     }
@@ -218,8 +218,8 @@ fun PlayerProfilesScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     ProfileStat("XP", reward.xp.toString(), Modifier.weight(1f))
                                     ProfileStat("COINS", reward.coins.toString(), Modifier.weight(1f))
-                                    ProfileStat("ORIGINAL", reward.originalRating.toString(), Modifier.weight(1f))
-                                    ProfileStat("DISPLAY", displayRating.toString(), Modifier.weight(1f))
+                                    ProfileStat("ORIGINAL", formatPlayerRating(reward.originalRating), Modifier.weight(1f))
+                                    ProfileStat("DISPLAY", formatPlayerRating(displayRating), Modifier.weight(1f))
                                 }
                                 if (reward.boosterTier != "NONE") {
                                     Text("${reward.boosterTier} BOOSTER ACTIVE • +${reward.boosterPercent}% (Original rating unchanged)", color = Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
