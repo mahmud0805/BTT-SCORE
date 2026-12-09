@@ -155,7 +155,7 @@ fun PlayerProfilesScreen(
                             }
                             HorizontalDivider(color = Color(0xFF263548))
                         }
-                        Text("Stats are calculated from recorded events. A match counts here only when at least one event is recorded for this player. Ratings, XP, coins, awards and transfer history are not yet connected to this profile.", color = Color(0xFF8FA4B9), style = MaterialTheme.typography.bodySmall)
+                        Text("Match statistics reflect recorded events; they do not confirm official attendance. XP, coins and booster rating are shown for the linked registered account. Awards and transfer history are not connected yet.", color = Color(0xFF8FA4B9), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
