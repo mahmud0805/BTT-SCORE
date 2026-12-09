@@ -117,6 +117,10 @@ jobs:
               implementation("io.coil-kt:coil-compose:2.7.0")
           '''
           if "firebase-bom" not in app_text: app_text = app_text.replace("\ndependencies {", "\ndependencies {\n" + deps)
+          if "com.google.firebase:firebase-messaging" not in app_text:
+              app_text = app_text.replace('implementation("com.google.firebase:firebase-firestore")', 'implementation("com.google.firebase:firebase-firestore")\n    implementation("com.google.firebase:firebase-messaging")')
+          if "androidx.core:core-ktx" not in app_text:
+              app_text = app_text.replace('implementation("com.google.firebase:firebase-messaging")', 'implementation("com.google.firebase:firebase-messaging")\n    implementation("androidx.core:core-ktx:1.15.0")')
           fields = [f'        buildConfigField("String", "{k}", {json.dumps(json.dumps(os.getenv(k, "")))})' for k in ("SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY")]
           if "SUPABASE_URL" not in app_text: app_text = app_text.replace("defaultConfig {", "defaultConfig {\n" + "\n".join(fields), 1)
           if "buildConfig = true" not in app_text:
