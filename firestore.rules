@@ -231,19 +231,19 @@ service cloud.firestore {
         ])
         && request.resource.data.userUid == request.auth.uid
         && request.resource.data.createdAt == request.time
-        && request.resource.data.playerId is int
-        && exists(/databases/$(database)/documents/playerRewards/$(string(request.resource.data.playerId)))
-        && get(/databases/$(database)/documents/playerRewards/$(string(request.resource.data.playerId))).data.userUid == request.auth.uid
+        && request.resource.data.playerId is string
+        && exists(/databases/$(database)/documents/playerRewards/$(request.resource.data.playerId))
+        && get(/databases/$(database)/documents/playerRewards/$(request.resource.data.playerId)).data.userUid == request.auth.uid
         && (
           (request.resource.data.tier == 'BRONZE' && request.resource.data.cost == 100 && request.resource.data.boostPercent == 2)
           || (request.resource.data.tier == 'SILVER' && request.resource.data.cost == 250 && request.resource.data.boostPercent == 5)
           || (request.resource.data.tier == 'GOLD' && request.resource.data.cost == 450 && request.resource.data.boostPercent == 8)
           || (request.resource.data.tier == 'DIAMOND' && request.resource.data.cost == 700 && request.resource.data.boostPercent == 10)
         )
-        && getAfter(/databases/$(database)/documents/playerRewards/$(string(request.resource.data.playerId))).data.coins
-          == get(/databases/$(database)/documents/playerRewards/$(string(request.resource.data.playerId))).data.coins - request.resource.data.cost
-        && getAfter(/databases/$(database)/documents/playerRewards/$(string(request.resource.data.playerId))).data.boosterTier == request.resource.data.tier
-        && getAfter(/databases/$(database)/documents/playerRewards/$(string(request.resource.data.playerId))).data.boosterPercent == request.resource.data.boostPercent;
+        && getAfter(/databases/$(database)/documents/playerRewards/$(request.resource.data.playerId)).data.coins
+          == get(/databases/$(database)/documents/playerRewards/$(request.resource.data.playerId)).data.coins - request.resource.data.cost
+        && getAfter(/databases/$(database)/documents/playerRewards/$(request.resource.data.playerId)).data.boosterTier == request.resource.data.tier
+        && getAfter(/databases/$(database)/documents/playerRewards/$(request.resource.data.playerId)).data.boosterPercent == request.resource.data.boostPercent;
       allow update, delete: if isLegacyAdmin() || isPlatformAdmin();
     }
 
