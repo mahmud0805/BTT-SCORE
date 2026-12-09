@@ -92,6 +92,7 @@ jobs:
               implementation(platform("com.google.firebase:firebase-bom:33.9.0"))
               implementation("com.google.firebase:firebase-auth")
               implementation("com.google.firebase:firebase-firestore")
+              implementation("io.coil-kt:coil-compose:2.7.0")
           '''
           if "firebase-bom" not in app_text:
               app_text = app_text.replace("\ndependencies {", "\ndependencies {\n" + firebase_dependencies)
