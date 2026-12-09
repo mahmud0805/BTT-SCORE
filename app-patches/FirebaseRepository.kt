@@ -415,8 +415,17 @@ class FirebaseRepository {
             "status" to "Pending",
             "createdAt" to FieldValue.serverTimestamp()
         )
-        db.collection("joinRequests").add(request)
-            .addOnSuccessListener { onDone() }
+        val requestRef = db.collection("joinRequests").document("${teamId}_${uid}")
+        db.runTransaction { tx ->
+            val existing = tx.get(requestRef)
+            val previousStatus = existing.getString("status")
+            require(!existing.exists() || previousStatus == "Rejected") {
+                if (previousStatus == "Approved") "You are already a member of this team."
+                else "A join request is already pending for this team."
+            }
+            if (existing.exists()) tx.set(requestRef, request)
+            else tx.set(requestRef, request)
+        }.addOnSuccessListener { onDone() }
             .addOnFailureListener { e -> onError(e.localizedMessage ?: "Join request failed.") }
     }
 
