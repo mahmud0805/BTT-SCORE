@@ -166,12 +166,18 @@ class FirebaseRepository {
     }
 
     fun signInAdmin(userId: String, password: String, onReady: () -> Unit, onError: (String) -> Unit) {
-        if (!userId.trim().equals("bttscore110", ignoreCase = true)) {
-            onError("Admin ID is not recognized.")
+        val entered = userId.trim()
+        val email = if (entered.equals("bttscore110", ignoreCase = true)) {
+            "bttscore110@bttscore.app"
+        } else {
+            entered.lowercase()
+        }
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            onError("Enter a valid authorized admin email or use the legacy Admin ID.")
             return
         }
         if (password.isBlank()) { onError("Enter the admin password."); return }
-        auth.signInWithEmailAndPassword("bttscore110@bttscore.app", password)
+        auth.signInWithEmailAndPassword(email, password)
             .addOnSuccessListener { result ->
                 val user = result.user
                 if (user == null) {
