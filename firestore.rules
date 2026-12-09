@@ -92,9 +92,13 @@ service cloud.firestore {
     match /userProfiles/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['photoUrl', 'updatedAt'])
-        && request.resource.data.photoUrl is string
-        && request.resource.data.photoUrl.size() <= 2048
+        && request.resource.data.keys().hasOnly(['photoUrl', 'coverPhotoUrl', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photoUrl', 'coverPhotoUrl', 'updatedAt'])
+        && (!request.resource.data.keys().hasAny(['photoUrl'])
+          || (request.resource.data.photoUrl is string && request.resource.data.photoUrl.size() <= 2048))
+        && (!request.resource.data.keys().hasAny(['coverPhotoUrl'])
+          || (request.resource.data.coverPhotoUrl is string && request.resource.data.coverPhotoUrl.size() <= 2048))
+        && (request.resource.data.keys().hasAny(['photoUrl']) || request.resource.data.keys().hasAny(['coverPhotoUrl']))
         && request.resource.data.updatedAt == request.time;
       allow delete: if signedIn() && request.auth.uid == uid;
     }
